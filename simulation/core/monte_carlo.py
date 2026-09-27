@@ -188,6 +188,27 @@ class MonteCarloRunner:
             "t_min": [None if not np.isfinite(t) else round(t / 60.0, 2) for t in tf[:keep]],
             "node": nf[:keep].tolist(),
         }
+        # end-to-end funnel and expected failure causes (radio is probabilistic)
+        in_time = tf <= target_s
+        causes = {
+            "no_detection": (~det).astype(float),
+            "late": (det & ~in_time).astype(float),
+            "radio": in_time.astype(float) - p_alert_target,
+        }
+        fail_total = float(1.0 - p_alert_target.mean())
+        share = {k: float(c.mean()) for k, c in causes.items()}
+        failures = {"share": share, "of_failures": {k: (x / fail_total if fail_total > 1e-12 else 0.0) for k, x in share.items()}, "total": fail_total}
+        fmap = {}
+        for k, c in causes.items():
+            acc = np.bincount(flat, weights=c, minlength=nb * nb).reshape(nb, nb)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                fmap[k] = np.where(inside & (cnt >= int(d["min_heatmap_samples"])), acc / np.maximum(cnt, 1), np.nan)
+        p_in = float(in_time.mean())
+        funnel = {
+            "detection_within_target": p_in,
+            "delivery_given_detection": float(p_alert_target.mean() / p_in) if p_in > 0 else None,
+            "end_to_end": float(p_alert_target.mean()),
+        }
         cost = CostModel(v["cost"], v["sensors"]["node_type"]).summary(len(self.nodes), self.area.area_km2, protected_km2)
         metrics["coverage_share"] = float(covered.sum() / measured.sum()) if measured.any() else 0.0
         return RunResult(
@@ -200,6 +221,7 @@ class MonteCarloRunner:
             pdr_per_node=pdr.round(4).tolist(),
             cost=cost,
             risk_provenance=getattr(self.risk, "provenance", "") if self.risk is not None else "",
+            extra={"failures": failures, "failure_map": {"causes": list(causes), "xs": xs, "ys": xs, "share": fmap}, "funnel": funnel},
         )
 
 
@@ -252,6 +274,7 @@ def result_dict(result: RunResult, cfg: SimConfig, nodes_xy, gateway_xy) -> dict
         "pdr_per_node": result.pdr_per_node,
         "cost": result.cost,
         "risk_provenance": result.risk_provenance,
+        **result.extra,
         "nodes": [{"x": float(x), "y": float(y), "lat": float(a), "lon": float(b)} for (x, y), a, b in zip(nodes_xy, np.atleast_1d(lat), np.atleast_1d(lon))],
         "gateway": {"x": float(gateway_xy[0]), "y": float(gateway_xy[1]), "lat": glat, "lon": glon},
     })
