@@ -86,7 +86,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' -d '{"config":{"monte_carlo":{"scenarios":20001}}}')" = 400
       - name: Territory rasters can be read inside the image
         run: |
-          docker exec sim python -c "import rasterio; print(rasterio.__version__)"
+          docker exec sim python -c "import rasterio, netCDF4, cdsapi; print(rasterio.__version__, netCDF4.__version__)"
           docker exec sim python -c "
           import numpy as np
           from simulation.sources import rasters

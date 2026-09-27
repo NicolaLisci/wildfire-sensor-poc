@@ -12,12 +12,11 @@ dependencies = [
     "pydantic>=2.6",
     "rasterio>=1.4",  # Copernicus DEM and ESA WorldCover windows (cloud-optimised GeoTIFF)
     "cdsapi>=0.7.7",  # ERA5 / CAMS on demand when the server has Copernicus credentials
+    "netCDF4>=1.7",  # CAMS EAC4 files
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx>=0.27"]
-# offline data preparation (ERA5 climatology); not needed at runtime
-data = ["netCDF4>=1.7"]
 
 [build-system]
 requires = ["setuptools>=68"]
