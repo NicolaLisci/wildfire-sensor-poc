@@ -208,6 +208,27 @@ plume:
     provenance: assumed
     source: minimum plume width
     note: ''
+  ground_fraction:
+    value: 0.02
+    provenance: assumed
+    source: share of emitted PM2.5 that stays in the near-ground layer; stands in
+      for plume rise; main calibration knob
+    note: ''
+  calm_transition_ms:
+    value: 1.0
+    provenance: assumed
+    source: below this wind speed the advective plume fades out
+    note: ''
+  mixing_height_m:
+    value: 50.0
+    provenance: assumed
+    source: vertical dilution depth of the calm-wind diffusive puff
+    note: ''
+  windy_diffusive_share:
+    value: 0.05
+    provenance: assumed
+    source: share of the diffusive puff kept when wind is above calm_transition_ms
+    note: ''
 sensors:
   node_type:
     value: fusion

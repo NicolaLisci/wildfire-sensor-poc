@@ -140,9 +140,10 @@ wind_speed_ms, temperature_c, rh_pct).
 Interface: `FireModel.emission_rate(t_s) -> ug/s of PM2.5` (per scenario,
 vectorised over t).
 
-`SimpleSpreadModel`: circular growth, radius = ROS × t, fire area
-A(t) = π (ROS t)², fuel consumption = A(t) × fuel_load × fraction / t_burn,
-emission = consumption × EF_PM2.5, capped at `max_area_m2`. Parameters:
+`SimpleSpreadModel`: circular growth, radius = ROS × t. Fuel burns where
+the front advances: consumption = 2πR × ROS × fuel_load (kg/s), emission =
+consumption × EF_PM2.5. Growth stops at `max_area_m2`, then emission decays
+linearly to zero over `t_burn`. Parameters:
 
 | parameter | default | provenance |
 |---|---|---|
@@ -168,9 +169,14 @@ Interface: `SmokeModel.concentration(sx, sy, t, scenario) -> ndarray
   class D fits, `literature-derived`, Turner 1970 / Briggs);
 - C = Q(t_eff) / (π u_eff σy σz) × exp(−c²/2σy²) × ramp(t − t_arr) for s > 0;
 - t_arr = s / u_eff; ramp is a linear rise over `arrival_ramp_s` (assumed);
-- calm-wind / upwind handling: an isotropic diffusive term with speed
-  `calm_speed_ms` (assumed 0.3 m/s) and radial σ growth, so sensors close
-  to the ignition still see smoke; u_eff = max(u, u_min);
+- area source: σ0 = fire radius / 2 added in quadrature to σy (σ0/2 to σz);
+- `ground_fraction` (assumed 0.02) scales the emission that stays near the
+  ground; it stands in for plume rise and is the main calibration knob;
+- calm-wind / upwind handling: the advective term is weighted by
+  clip(u / `calm_transition_ms`, 0, 1); an isotropic diffusive puff
+  (front speed `calm_speed_ms`, radial σ = calm_speed · t / 2, vertical
+  depth `mixing_height_m`) is weighted by 1 − 0.95 · that weight
+  (`windy_diffusive_share` = 0.05); u_eff = max(u, u_min);
 - optional `terrain_factor` hook (1.0 in V1) reserved for slope effects.
 
 `HysplitAdapter` implements the protocol and raises `NotImplementedError`.

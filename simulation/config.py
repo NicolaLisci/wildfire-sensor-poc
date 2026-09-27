@@ -107,6 +107,10 @@ class Plume(Section):
     calm_speed_ms: Param = P(0.3, "assumed", "isotropic diffusive front speed for calm / upwind")
     arrival_ramp_s: Param = P(60.0, "assumed", "linear rise after arrival")
     sigma_floor_m: Param = P(5.0, "assumed", "minimum plume width")
+    ground_fraction: Param = P(0.02, "assumed", "share of emitted PM2.5 that stays in the near-ground layer; stands in for plume rise; main calibration knob")
+    calm_transition_ms: Param = P(1.0, "assumed", "below this wind speed the advective plume fades out")
+    mixing_height_m: Param = P(50.0, "assumed", "vertical dilution depth of the calm-wind diffusive puff")
+    windy_diffusive_share: Param = P(0.05, "assumed", "share of the diffusive puff kept when wind is above calm_transition_ms")
 
 
 class Fusion(Section):
