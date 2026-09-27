@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleMarker, Polygon, Tooltip } from "react-leaflet";
-import { api, runJob, type Climatology, type MCResponse } from "./api";
+import { api, runJob, type Climatology, type FeasibilityResult, type MCResponse } from "./api";
 import { detectionColor, detectionRamp, radioColor, rgba, riskColor, smokeColor } from "./colors";
 import { Compare } from "./components/Compare";
 import { GridOverlay } from "./components/GridOverlay";
 import { LocationSearch } from "./components/LocationSearch";
 import { MapView, type Basemap } from "./components/MapView";
 import { NodePage } from "./components/NodePage";
-import { Feasibility } from "./components/Feasibility";
+import { DesignPanel } from "./components/DesignPanel";
 import { makeStudy, parseStudy, studyFileName } from "./study";
 import { ParametersPanel, RunButton } from "./components/ParametersPanel";
 import { ScrollPanel } from "./components/ScrollPanel";
+import { ProgressButton } from "./components/ProgressButton";
 import { CAUSE_COLOR, CAUSE_LABEL, ResultsDrawer, ResultsSummary } from "./components/ResultsPanel";
 import type { FailureCause } from "./api";
 import { Sensitivity } from "./components/Sensitivity";
@@ -25,9 +26,9 @@ import { MapTools, type Sheet } from "./components/MapTools";
 import { PHONE, useMedia } from "./useMedia";
 import type { JobProgress } from "./api";
 
-type Tab = "mc" | "feasibility" | "single" | "sensitivity" | "compare" | "node";
+type Tab = "mc" | "single" | "sensitivity" | "compare" | "node";
 type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean; failures: boolean; relief: boolean; vegetation: boolean; fires: boolean };
-const TABS: Tab[] = ["mc", "feasibility", "single", "sensitivity", "compare", "node"];
+const MORE: Tab[] = ["single", "sensitivity", "compare", "node"];
 
 interface TerrainGrid { xs: number[]; ys: number[]; values: number[][]; provenance: string }
 interface FireLayer { fires: { date: string; year: number; area_ha: number; commune: string; rings: [number, number][][] }[]; summary: { count: number; total_ha: number; years: number[] } }
@@ -44,7 +45,9 @@ const causeColor = (v: number) => CAUSE_RGB[Math.round(v)] ?? [0, 0, 0, 0];
 
 export function App() {
   const { t, lang, setLang } = useI18n();
-  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), feasibility: t("Feasibility"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const MORE_HINT: Record<Tab, string> = { mc: "", single: "Watch one fire: smoke, readings, alert", sensitivity: "Which assumptions matter most, what to measure next", compare: "Put two or more networks side by side", node: "The sensor node: 3D model, parts, cost" };
+  const TAB_LABEL: Record<Tab, string> = { mc: t("Design"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
   const [tab, setTab] = useState<Tab>("mc");
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const center: LatLon = [params.centerLat, params.centerLon];
@@ -65,6 +68,34 @@ export function App() {
   const [nodeStates, setNodeStates] = useState<("idle" | "rising" | "alert")[] | undefined>(undefined);
   const [selectedNode, setSelectedNode] = useState<number | null>(null);
   const [analyses, setAnalyses] = useState<Record<string, unknown>>({});
+  const [goal, setGoal] = useState({ target: "10", required: "85", budget: "3000" });
+  const [goalError, setGoalError] = useState<string | null>(null);
+  const [feasibility, setFeasibility] = useState<FeasibilityResult | null>(null);
+  const [designShare, setDesignShare] = useState<number | null>(null);
+  const designNetwork = async () => {
+    const tm = Number(goal.target.replace(",", ".")), rq = Number(goal.required.replace(",", ".")) / 100, bg = Number(goal.budget.replace(",", "."));
+    if (!(tm > 0)) return setGoalError(t("Target: enter minutes greater than 0"));
+    if (!(rq > 0 && rq < 1)) return setGoalError(t("Required share: enter a percentage between 1 and 99"));
+    if (!(bg >= 0)) return setGoalError(t("Budget: enter an amount in euro"));
+    setGoalError(null); setError(null); setBusy("design"); setDesignShare(0);
+    const cfg = toConfig({ ...params, target: tm });
+    setParams((q) => ({ ...q, target: tm }));
+    try {
+      const r = await runJob<FeasibilityResult>("/api/jobs/feasibility", { config: cfg, gateway, target_minutes: tm, required: rq, budget_eur: bg, node_type: params.nodeType }, (x) => setDesignShare(x)).promise;
+      setFeasibility(r);
+      setAnalyses((a) => ({ ...a, feasibility: r }));
+      if (r.network.nodes.length) setNodes(r.network.nodes);
+      if (r.run_id) {
+        const rec = await (await fetch(`/api/runs/${r.run_id}`)).json();
+        setRun({ run_id: r.run_id, results: rec.results, notice: rec.notice });
+      }
+      setStale(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null); setDesignShare(null);
+    }
+  };
   const [studyMsg, setStudyMsg] = useState<string | null>(null);
   const exportStudy = async () => {
     const d = await api.defaults().catch(() => null);
@@ -93,6 +124,7 @@ export function App() {
   useEffect(() => {
     api.climatology(params.centerLat, params.centerLon).then(({ climatology: c, can_fetch }) => {
       setClimate(c); setCanFetchClimate(can_fetch);
+      if (c && !windTouched.current) setParams((q) => (q.windMode === "fixed" ? { ...q, windMode: "era5" } : q));
       if (!c && !can_fetch) setParams((q) => (q.windMode === "era5" ? { ...q, windMode: "random" } : q));
     }).catch(() => setClimate(null));
   }, [params.centerLat, params.centerLon]);
@@ -120,7 +152,9 @@ export function App() {
   };
   useEffect(() => { if (!phone) { setMapFull(false); setSheet(null); } }, [phone]);
   const touch = () => setStale(true);
+  const windTouched = useRef(false);
   const changeParams = (p: Partial<Params>) => {
+    if (p.windMode !== undefined || p.windDir !== undefined || p.windSpeed !== undefined) windTouched.current = true;
     setParams((q) => ({ ...q, ...p }));
     touch();
     if (p.windMode === "era5" && !climate && canFetchClimate && !climateJob) fetchClimate();
@@ -191,6 +225,7 @@ export function App() {
     try {
       const job = runJob<MCResponse>("/api/jobs/montecarlo", { config, nodes, gateway }, (share) => setRunShare(share));
       setRun(await job.promise);
+      setFeasibility(null);
       setStale(false);
     } catch (e) {
       setError((e as Error).message);
@@ -291,7 +326,7 @@ export function App() {
     </>
   );
   const windDial = (inline: boolean) => (
-    <WindDial inline={inline} dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode !== "fixed"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
+    <WindDial inline={inline} localClimate={params.windMode === "era5"} dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode !== "fixed"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
   );
 
   return (
@@ -301,12 +336,26 @@ export function App() {
           <h1>{t("Wildfire network simulator")}</h1>
           <p>{t("{place}. Parametric model V1, simulated under declared assumptions, not a prediction.", { place: params.placeName })}</p>
         </div>
-        <nav className="tabs" role="tablist">
-          {TABS.map((k) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setNodeStates(undefined); setSingleOverlay(null); }}>
-              {TAB_LABEL[k]}
-            </button>
-          ))}
+        <nav className="views" aria-label={t("Views")}>
+          {tab === "mc" ? (
+            <div className="more">
+              <button type="button" className="more-btn" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>{t("Explore further")} ▾</button>
+              {menuOpen && (
+                <ul className="more-menu" role="menu">
+                  {MORE.map((k) => (
+                    <li key={k} role="none"><button type="button" role="menuitem" onClick={() => { setTab(k); setMenuOpen(false); setNodeStates(undefined); setSingleOverlay(null); }}>
+                      <strong>{TAB_LABEL[k]}</strong><span>{t(MORE_HINT[k])}</span>
+                    </button></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="back">
+              <button type="button" className="back-btn" onClick={() => { setTab("mc"); setNodeStates(undefined); setSingleOverlay(null); }}>← {t("Back to the design")}</button>
+              <span className="view-title">{TAB_LABEL[tab]}</span>
+            </div>
+          )}
         </nav>
         <div className="header-tools">
           <button className="guide" onClick={() => setWizard(true)} aria-label={t("Open the guide")}>{t("Guide")}</button>
@@ -388,45 +437,65 @@ export function App() {
           {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
           {mapFull && (
             <div className="map-full-actions">
-              {tab === "mc" && <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} />}
+              {tab === "mc" && <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate the network on the map")} />}
               <div ref={setOverlayEl} className="map-full-slot" />
             </div>
           )}
         </div>
 
         <aside>
-          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} /> : undefined}>
+          <ScrollPanel actions={tab === "mc" ? (
+            <div className="actions-pair">
+              {optimizerOn && (
+                <ProgressButton type="button" onClick={designNetwork} share={designShare} busy={busy === "design"} disabled={!!busy || (params.windMode === "era5" && !climate)}>
+                  {busy === "design" ? `${t("Designing the network…")} ${Math.round((designShare ?? 0) * 100)}%` : t("Design the network")}
+                </ProgressButton>
+              )}
+              <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate the network on the map")} secondary={optimizerOn} />
+            </div>
+          ) : undefined}>
           {tab === "mc" && (
             <>
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
-              <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
-              {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel touch={phone} params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} canFetchClimate={canFetchClimate} climateJob={climateJob} climateError={climateError} />
-              <fieldset className="study">
-                <legend>{t("Study")}</legend>
-                <div className="study-buttons">
-                  <button type="button" className="secondary" onClick={exportStudy}>{t("Export study")}</button>
-                  <label className="secondary file-btn">
-                    {t("Import study")}
-                    <input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importStudy(f); e.target.value = ""; }} />
-                  </label>
-                </div>
-                <p className="hint">{studyMsg ?? t("Saves parameters, sensors, gateway, last results and analyses in one file you can reopen later.")}</p>
-              </fieldset>
-              {trace && trace.length > 0 && (
-                <p className="hint optimizer">
-                  {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}
-                </p>
-              )}
+              <DesignPanel
+                params={params}
+                onParams={changeParams}
+                location={<>
+                  <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
+                  {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
+                </>}
+                goal={goal}
+                onGoal={(g) => { setGoal((q) => ({ ...q, ...g })); touch(); }}
+                feasibility={feasibility}
+                run={run}
+                stale={stale}
+                goalError={goalError}
+                optimizerEnabled={optimizerOn}
+                onDetails={() => setShowResults(true)}
+                advanced={<>
+                  <ParametersPanel compact touch={phone} params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} canFetchClimate={canFetchClimate} climateJob={climateJob} climateError={climateError} />
+                  {trace && trace.length > 0 && (
+                    <p className="hint optimizer">
+                      {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}
+                    </p>
+                  )}
+                  <fieldset className="study">
+                    <legend>{t("Study")}</legend>
+                    <div className="study-buttons">
+                      <button type="button" className="secondary" onClick={exportStudy}>{t("Export study")}</button>
+                      <label className="secondary file-btn">
+                        {t("Import study")}
+                        <input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importStudy(f); e.target.value = ""; }} />
+                      </label>
+                    </div>
+                    <p className="hint">{studyMsg ?? t("Saves parameters, sensors, gateway, last results and analyses in one file you can reopen later.")}</p>
+                  </fieldset>
+                </>}
+              />
             </>
           )}
           {tab === "single" && (
             <SingleScenario params={params} config={config} nodes={nodes} gateway={gateway} ignition={ignition} selectedNode={selectedNode} onParams={changeParams} onOverlay={setSingleOverlay} onNodeStates={setNodeStates} onSelectNode={setSelectedNode} playerTarget={mapFull ? overlayEl : null} />
-          )}
-          {tab === "feasibility" && (
-            <Feasibility params={params} config={config} gateway={gateway} optimizerEnabled={optimizerOn}
-              onApply={(ns) => { setNodes(ns); setParams((q) => ({ ...q, placement: "hex" })); touch(); }}
-              onResult={(r) => setAnalyses((a) => ({ ...a, feasibility: r }))} />
           )}
           {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} onResult={(k, r) => setAnalyses((a) => ({ ...a, [k]: r }))} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}

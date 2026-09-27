@@ -611,3 +611,29 @@ button.primary.progress-btn.secondary-look:not(.working) { background: transpare
 
 .false-alarms h3 { font-size: 0.92rem; margin: 0 0 6px; }
 .false-alarms p { margin: 0 0 4px; font-size: 0.86rem; }
+
+/* ---- redesign: three steps + advanced ---- */
+.design .step { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 14px; }
+.design .step h2 { font-size: 1rem; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.step-n { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 0.8rem; }
+.design .location legend { display: none; }
+.design .location { margin-bottom: 10px; }
+.goal-row input { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.design .verdict { margin-top: 0; }
+details.advanced-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; list-style: none; }
+details.advanced-settings > summary::before { content: "▸ "; }
+details.advanced-settings[open] > summary::before { content: "▾ "; }
+.actions-pair { display: grid; gap: 8px; }
+.actions-pair button.primary { margin: 0; }
+.views { display: flex; align-items: center; margin-bottom: 10px; }
+.more { position: relative; }
+.more-btn, .back-btn { border: 1px solid var(--line); background: #fff; border-radius: var(--radius-m); padding: 7px 12px; cursor: pointer; font-weight: 700; color: var(--ink); }
+.more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 1200; list-style: none; margin: 0; padding: 6px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(29,42,34,0.2); }
+.more-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: left; }
+.more-menu button:hover, .more-menu button:focus-visible { background: var(--bg); }
+.more-menu span { font-size: 0.8rem; color: var(--ink-2); }
+.back { display: flex; align-items: center; gap: 12px; }
+.view-title { font-weight: 700; }
+@media (max-width: 900px) { .views { margin-bottom: 8px; } .more-menu { right: auto; left: 0; width: min(300px, calc(100vw - 32px)); } }
+.goal-row { align-items: end; }
+.goal-row label > span { min-height: 2.6em; align-items: flex-end; }

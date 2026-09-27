@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Drag the arrow to set where the wind blows and how strong it is. */
-export function WindDial({ dirFrom, speed, random, onChange, inline = false }: Props & { inline?: boolean }) {
+export function WindDial({ dirFrom, speed, random, onChange, inline = false, localClimate = false }: Props & { inline?: boolean; localClimate?: boolean }) {
   const { t, n } = useI18n();
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
@@ -67,7 +67,7 @@ export function WindDial({ dirFrom, speed, random, onChange, inline = false }: P
         <circle cx={C} cy={C} r={3} className="dial-hub" />
       </svg>
       <p className="dial-readout">
-        {random ? t("Random each fire") : <>{t("From")} {t(compass(dirFrom))} {dirFrom}°, {n(speed, 1)} m/s</>}
+        {random ? t(localClimate ? "Local climate" : "Random each fire") : <>{t("From")} {t(compass(dirFrom))} {dirFrom}°, {n(speed, 1)} m/s</>}
       </p>
     </div>
   );

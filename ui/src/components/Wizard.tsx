@@ -38,16 +38,16 @@ const STEPS: Step[] = [
     art: "assumptions",
   },
   {
-    title: "Run and read the results",
+    title: "Three steps: where, goal, result",
     body: [
-      "Run the simulation. The big number is the share of fires detected within your target time.",
-      "The curve shows how detection grows minute by minute. The heatmap on the map shows where fires are found late or missed.",
-      "Each run is saved with configuration, seed and model version, so it can be reproduced exactly.",
+      "Choose the place and the radius, then say what the network must achieve: alert within how many minutes, in what share of fires, for what budget.",
+      "Press Design the network: the tool proposes the smallest network it finds and checks it on independent simulated fires, with a verdict and its confidence.",
+      "Already have sensors on the map? Evaluate the network on the map instead. Every run is saved with configuration, seed, model version and data sources.",
     ],
     art: "results",
   },
   {
-    title: "Go deeper with the other tabs",
+    title: "Explore further when you need it",
     body: [
       "Single fire: click where a fire starts and press Play to watch the smoke, the readings and the alert.",
       "Sensitivity: vary one assumption and see how much it changes the result. Start from the ones we know least.",

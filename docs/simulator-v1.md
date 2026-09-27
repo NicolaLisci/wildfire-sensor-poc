@@ -65,6 +65,25 @@ study area + optional risk layer (OSM)
   -> metrics, heatmap, cost
 ```
 
+## Using the app
+
+One screen, three steps (redesign 2026-09-27):
+
+1. **Where** — search a place or use the map centre; set the radius.
+2. **Goal** — alert within how many minutes, in what share of fires, for
+   what budget. **Design the network** proposes the smallest network within
+   budget and checks it on independent simulated fires (verdict, CI,
+   limiting factor, cost curve). **Evaluate the network on the map**
+   simulates the sensors currently on the map (add, drag, tap to remove).
+3. **Result** — the verdict or the outcome; "All the details" opens the
+   funnel, failure causes, false alarms from background air and risks.
+
+**Advanced** (collapsed) holds sensor assumptions, wind mode (local
+climate by default where available), territory data toggles (on),
+precision and manual placement, and study export/import. **Explore
+further** opens the single-fire playback, the sensitivity analyses
+(tornado, robustness, sweeps), the network comparison and the sensor node.
+
 ## Territory data
 
 With the "Territory data" toggles (on by default in the UI) the simulator

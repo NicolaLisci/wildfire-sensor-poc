@@ -13,6 +13,7 @@ interface Props {
   nodeCount: number;
   showScenarios?: boolean;
   touch?: boolean;
+  compact?: boolean;
   maxScenarios?: number;
   optimizerEnabled?: boolean;
   climatology?: Climatology | null;
@@ -37,7 +38,7 @@ export function jobShare(p: JobProgress | null, target: number): number {
 
 const SENSITIVITY_KEYS = ["pmThreshold", "vocThreshold", "pmGain", "groundFraction"] as const;
 
-export function ParametersPanel({ touch = false, params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null, canFetchClimate = false, climateJob = null, climateError = null }: Props) {
+export function ParametersPanel({ compact = false, touch = false, params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null, canFetchClimate = false, climateJob = null, climateError = null }: Props) {
   const { t, n, pct } = useI18n();
   const share = job ? jobShare(job.progress, p.targetProbability) : 0;
   const elapsed = job ? (Date.now() - job.started) / 1000 : 0;
@@ -51,11 +52,13 @@ export function ParametersPanel({ touch = false, params: p, onChange, onPlace, o
   return (
     <form id="params-form" className="params" onSubmit={(e) => { e.preventDefault(); onRun(); }}>
       <fieldset>
-        <legend>{t("Area and network")}</legend>
-        <label>
-          <span>{t("Study radius")} <output>{n(p.radius)} m</output></span>
-          <input type="range" min={300} max={3000} step={100} value={p.radius} onChange={num("radius")} />
-        </label>
+        <legend>{t(compact ? "Sensors on the map" : "Area and network")}</legend>
+        {!compact && (
+          <label>
+            <span>{t("Study radius")} <output>{n(p.radius)} m</output></span>
+            <input type="range" min={300} max={3000} step={100} value={p.radius} onChange={num("radius")} />
+          </label>
+        )}
         <label>
           <span>{t("Sensor type")}</span>
           <select value={p.nodeType} onChange={(e) => onChange({ nodeType: e.target.value as Params["nodeType"] })}>
@@ -175,10 +178,12 @@ export function ParametersPanel({ touch = false, params: p, onChange, onPlace, o
             <option value="risk_based">{t("More likely near roads and buildings")}</option>
           </select>
         </label>
-        <label>
-          <span>{t("Detection target")} <output>{p.target} min</output></span>
-          <input type="range" min={2} max={30} step={1} value={p.target} onChange={num("target")} />
-        </label>
+        {!compact && (
+          <label>
+            <span>{t("Detection target")} <output>{p.target} min</output></span>
+            <input type="range" min={2} max={30} step={1} value={p.target} onChange={num("target")} />
+          </label>
+        )}
         {showScenarios && (
           <>
             <label>
@@ -207,11 +212,11 @@ export function ParametersPanel({ touch = false, params: p, onChange, onPlace, o
   );
 }
 
-export function RunButton({ busy, nodeCount, label, share = null }: { busy: string | null; nodeCount: number; label?: string; share?: number | null }) {
+export function RunButton({ busy, nodeCount, label, share = null, secondary = false }: { busy: string | null; nodeCount: number; label?: string; share?: number | null; secondary?: boolean }) {
   const { t } = useI18n();
   const running = busy === "run";
   return (
-    <ProgressButton type="submit" form="params-form" share={share} busy={running} disabled={!!busy || nodeCount === 0}>
+    <ProgressButton type="submit" form="params-form" share={share} busy={running} disabled={!!busy || nodeCount === 0} className={secondary ? "secondary-look" : ""}>
       {running ? `${t("Running…")}${share !== null ? ` ${Math.round(share * 100)}%` : ""}` : label ?? t("Run simulation")}
     </ProgressButton>
   );

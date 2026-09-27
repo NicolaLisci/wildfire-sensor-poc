@@ -1,3 +1,4 @@
+import { advanced, goTo } from "./helpers";
 import { expect, test, type Page } from "@playwright/test";
 
 async function open(page: Page, { keepWizard = false } = {}) {
@@ -18,7 +19,7 @@ test("wizard opens on first visit and can be dismissed for good", async ({ page 
 
 test("Monte Carlo run shows the summary and the details on demand", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
   const chip = page.locator(".results-chip");
   await expect(chip).toContainText("allerte end-to-end entro 10 min");
   await chip.getByRole("button", { name: "Dettagli" }).click();
@@ -44,7 +45,7 @@ test("phone layout has no horizontal overflow", async ({ page }) => {
 
 test("map layer toggles do not move when layers are enabled", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   const tops = () => page.locator(".layer-toggles input").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   const before = await tops();
@@ -56,13 +57,13 @@ test("the right panel says when more settings are below", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await open(page);
   await expect(page.getByRole("button", { name: /Altri parametri sotto/ })).toBeVisible();
-  await expect(page.locator(".panel-actions").getByRole("button", { name: "Lancia simulazione" })).toBeVisible();
+  await expect(page.locator(".panel-actions").getByRole("button", { name: "Valuta la rete sulla mappa" })).toBeVisible();
 });
 
 test.describe("sensor node page", () => {
   test.beforeEach(async ({ page }) => {
     await open(page);
-    await page.getByRole("tab", { name: "Nodo sensore" }).click();
+    await goTo(page, "Nodo sensore");
     await expect(page.locator("button.badge3d")).toHaveCount(11);
   });
 
@@ -104,10 +105,11 @@ test.describe("sensor node page", () => {
 test("a long Monte Carlo run shows its progress as a percentage", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
+  await advanced(page);
   await page.getByLabel("Precisione").selectOption("fixed");
   await page.getByLabel("Scenari").selectOption("100000");
-  await page.getByRole("button", { name: "Lancia simulazione" }).click();
-  await expect(page.locator(".panel-actions button")).toHaveText(/Simulazione in corso… \d+%/);
+  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await expect(page.locator(".panel-actions").getByText(/Simulazione in corso… \d+%/)).toBeVisible();
   await expect(page.locator(".results-chip.running")).toContainText("%");
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end entro 10 min", { timeout: 110_000 });
 });

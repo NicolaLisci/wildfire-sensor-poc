@@ -1,3 +1,4 @@
+import { advanced, goTo } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 test("optimized placement shows live progress and ends with a layout", async ({ page }) => {
@@ -5,6 +6,7 @@ test("optimized placement shows live progress and ends with a layout", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Salta" }).click();
   await expect(page.locator(".leaflet-marker-icon .node")).toHaveCount(25);
+  await advanced(page);
   await page.getByLabel("Posizionamento").selectOption("optimized");
   await page.getByRole("button", { name: "Trova il layout minimo" }).click();
   // progress lives inside the placement button, with a percentage
