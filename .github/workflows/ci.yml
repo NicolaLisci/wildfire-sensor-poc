@@ -84,5 +84,14 @@ jobs:
             -d '{"config":{"monte_carlo":{"scenarios":200}}}' | python3 -c "import json,sys; m=json.load(sys.stdin)['results']['metrics']; assert m['n_scenarios']==200; print(m['p_detection'])"
           curl -fsS localhost:8000/api/config/default | python3 -c "import json,sys; assert json.load(sys.stdin)['limits']['optimizer'] is True"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' -d '{"config":{"monte_carlo":{"scenarios":20001}}}')" = 400
+      - name: Territory rasters can be read inside the image
+        run: |
+          docker exec sim python -c "import rasterio; print(rasterio.__version__)"
+          docker exec sim python -c "
+          import numpy as np
+          from simulation.sources import rasters
+          v = rasters.sample_points(np.array([37.9]), np.array([-122.6]), rasters.dem_tile)
+          assert np.isfinite(v).all() and v[0] > 0, v
+          print('DEM ok', v)"
       - if: failure()
         run: docker logs sim
