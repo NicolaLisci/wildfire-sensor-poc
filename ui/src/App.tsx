@@ -323,6 +323,8 @@ export function App() {
           <MapView
             basemap={basemap}
             hideZoom={phone}
+            touch={phone}
+            nodeMenu={tab !== "single"}
             refitKey={mapFull}
             center={center}
             radius={params.radius}
@@ -359,8 +361,7 @@ export function App() {
             {tab === "single" && singleOverlay}
           </MapView>
 
-          {phone ? (
-            <MapTools
+          {phone ? (showResults ? null : <MapTools
               fullscreen={mapFull}
               onFullscreen={() => { setMapFull((f) => !f); setSheet(null); }}
               sheet={sheet}
@@ -400,7 +401,7 @@ export function App() {
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} canFetchClimate={canFetchClimate} climateJob={climateJob} climateError={climateError} />
+              <ParametersPanel touch={phone} params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} canFetchClimate={canFetchClimate} climateJob={climateJob} climateError={climateError} />
               <fieldset className="study">
                 <legend>{t("Study")}</legend>
                 <div className="study-buttons">

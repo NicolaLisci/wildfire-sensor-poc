@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { Circle, CircleMarker, MapContainer, Marker, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import type { LatLon } from "../geo";
@@ -34,6 +34,8 @@ const fireIcon = L.divIcon({ className: "", html: `<div class="fire">🔥</div>`
 interface Props {
   basemap: Basemap;
   hideZoom?: boolean;
+  touch?: boolean;
+  nodeMenu?: boolean;
   refitKey?: unknown;
   center: LatLon;
   radius: number;
@@ -113,7 +115,16 @@ export function MapView(p: Props) {
             click: () => p.onSelectNode?.(i),
           }}
         >
-          <Tooltip direction="top" offset={[0, -10]}>{t("Sensor {i}: drag to move, right-click to remove", { i: i + 1 })}</Tooltip>
+          {!p.touch && <Tooltip direction="top" offset={[0, -10]}>{t(p.nodeMenu ? "Sensor {i}: drag to move, click for options, right-click to remove" : "Sensor {i}: drag to move", { i: i + 1 })}</Tooltip>}
+          {p.nodeMenu && (
+            <Popup offset={[0, -8]} closeButton={false}>
+              <div className="node-menu">
+                <strong>{t("Sensor {i}", { i: i + 1 })}</strong>
+                <span className="hint">{t(p.touch ? "Drag the sensor to move it." : "Drag the sensor to move it.")}</span>
+                <button type="button" className="danger" onClick={(e) => { e.stopPropagation(); p.onRemoveNode(i); }}>{t("Remove sensor")}</button>
+              </div>
+            </Popup>
+          )}
         </Marker>
       ))}
       <Marker

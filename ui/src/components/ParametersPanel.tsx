@@ -12,6 +12,7 @@ interface Props {
   busy: string | null;
   nodeCount: number;
   showScenarios?: boolean;
+  touch?: boolean;
   maxScenarios?: number;
   optimizerEnabled?: boolean;
   climatology?: Climatology | null;
@@ -36,7 +37,7 @@ export function jobShare(p: JobProgress | null, target: number): number {
 
 const SENSITIVITY_KEYS = ["pmThreshold", "vocThreshold", "pmGain", "groundFraction"] as const;
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null, canFetchClimate = false, climateJob = null, climateError = null }: Props) {
+export function ParametersPanel({ touch = false, params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null, canFetchClimate = false, climateJob = null, climateError = null }: Props) {
   const { t, n, pct } = useI18n();
   const share = job ? jobShare(job.progress, p.targetProbability) : 0;
   const elapsed = job ? (Date.now() - job.started) / 1000 : 0;
@@ -97,7 +98,7 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
             <button type="button" className="link" onClick={onCancelJob}>{t("Cancel")}</button>
           </p>
         )}
-        <p className="hint">{t("{n} on the map. Click the map to add, drag to move, right-click to remove.", { n: nodeCount })}</p>
+        <p className="hint">{t(touch ? "{n} on the map. Tap the map to add one, drag to move, tap a sensor to remove it." : "{n} on the map. Click the map to add, drag to move, right-click or click a sensor to remove it.", { n: nodeCount })}</p>
       </fieldset>
 
       <fieldset>

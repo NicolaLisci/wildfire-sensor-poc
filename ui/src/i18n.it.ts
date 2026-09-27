@@ -408,4 +408,11 @@ export const IT: Record<string, string> = {
   "Bare ground": "Suolo nudo",
   "Water": "Acqua",
   "Vegetation is uniform: land cover and fuel types are not used": "La vegetazione è uniforme: copertura del suolo e tipi di combustibile non sono usati",
+  "Sensor {i}: drag to move, click for options, right-click to remove": "Sensore {i}: trascina per spostare, clicca per le opzioni, tasto destro per rimuovere",
+  "Sensor {i}: drag to move": "Sensore {i}: trascina per spostare",
+  "Sensor {i}": "Sensore {i}",
+  "Drag the sensor to move it.": "Trascina il sensore per spostarlo.",
+  "Remove sensor": "Rimuovi sensore",
+  "{n} on the map. Tap the map to add one, drag to move, tap a sensor to remove it.": "{n} sulla mappa. Tocca la mappa per aggiungerne uno, trascina per spostare, tocca un sensore per rimuoverlo.",
+  "{n} on the map. Click the map to add, drag to move, right-click or click a sensor to remove it.": "{n} sulla mappa. Clicca la mappa per aggiungerne, trascina per spostare, tasto destro o clic su un sensore per rimuoverlo.",
 };

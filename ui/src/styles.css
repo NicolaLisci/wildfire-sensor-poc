@@ -599,3 +599,12 @@ button.primary.progress-btn.secondary-look:not(.working) { background: transpare
 .territory label.check input { margin-top: 3px; }
 .territory .src { grid-column: 2; font-size: 0.75rem; color: var(--muted); }
 .veg-legend span { display: inline-block; margin-right: 8px; }
+
+/* the results drawer sits above every map control and keeps its header visible */
+.results-drawer { z-index: 950; }
+.drawer-head { position: sticky; top: -14px; background: var(--panel); z-index: 1; padding: 4px 0; }
+
+.node-menu { display: flex; flex-direction: column; gap: 6px; min-width: 150px; font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; }
+.node-menu .hint { margin: 0; }
+.node-menu button.danger { border: 1.5px solid var(--alert); color: var(--alert); background: #fff; border-radius: var(--radius-m); padding: 8px 10px; font-weight: 700; cursor: pointer; }
+.node-menu button.danger:hover { background: #fbe3df; }
