@@ -78,7 +78,7 @@ def gateway_xy(cfg: SimConfig, gateway=None) -> np.ndarray:
     return np.array(frame.to_xy(lat, lon), dtype=float)
 
 
-def nodes_xy(cfg: SimConfig, nodes=None, gateway=None):
+def nodes_xy(cfg: SimConfig, nodes=None, gateway=None, progress=None):
     """Nodes from the request (lat/lon) or from the configured strategy."""
     v = cfg.values()
     area = study_area(v)
@@ -92,7 +92,7 @@ def nodes_xy(cfg: SimConfig, nodes=None, gateway=None):
     risk = risk_layer_for(cfg) if _needs_risk(v) else None
     p = v["placement"]
     if p["strategy"] == "optimized":
-        return optimize_greedy(cfg, area, risk, gateway_xy(cfg, gateway), rng)
+        return optimize_greedy(cfg, area, risk, gateway_xy(cfg, gateway), rng, progress)
     return place(p["strategy"], int(p["node_count"]), area, rng, risk, p["manual_nodes"], float(p["min_distance_m"])), None
 
 
@@ -210,3 +210,14 @@ def radio_grid(partial, gateway=None, cell_m=50.0) -> dict:
     pdr = models.radio.delivery_probability(np.column_stack([gx.ravel(), gy.ravel()]), gateway_xy(cfg, gateway)).reshape(gx.shape)
     pdr = np.where(np.hypot(gx, gy) <= r, pdr, np.nan)
     return _jsonable({"xs": xs, "ys": xs, "pdr": pdr.round(4), "provenance": "SimpleLoRaLink (log-distance + shadowing, flat terrain)"})
+
+
+def placement_job(partial, gateway=None):
+    """Callable for the job manager: optimised (or any) placement with progress."""
+    cfg = make_config(partial)
+
+    def run(progress):
+        xy, trace = nodes_xy(cfg, None, gateway, progress)
+        return {"nodes": to_latlon(cfg, xy), "trace": trace}
+
+    return run

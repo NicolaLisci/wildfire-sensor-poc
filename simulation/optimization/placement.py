@@ -117,6 +117,9 @@ def place(strategy: str, n: int, area, rng: np.random.Generator, risk_layer=None
     raise ValueError(f"unknown placement strategy: {strategy}")
 
 
+_HIT_CACHE: dict[str, tuple[np.ndarray, np.ndarray]] = {}  # candidate scores, reused when only the target changes
+
+
 def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator, progress=None):
     """Minimum number of nodes such that P(detection < target) >= target_probability.
 
@@ -139,17 +142,34 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
     cand = hex_lattice(area.radius_m, float(o["candidate_spacing_m"]))
     models = build_models(v, area, risk_layer)
 
-    def hits(n_scen):
-        batch = make_scenarios(v, area, risk_layer, n_scen, rng)
+    from simulation.core.noise import NoiseSource, scenario_rng
+
+    seed = int(v["seed"])
+
+    def hits(n_scen, stream, phase):
+        batch = make_scenarios(v, area, risk_layer, n_scen, scenario_rng(seed, stream))
+        noise = NoiseSource(seed, stream=stream + 100)
         out = np.empty((batch.n, len(cand)), dtype=bool)
-        step = max(1, int(2_000_000 // max(batch.n * len(models.t), 1)))
+        step = 16
         for j in range(0, len(cand), step):
-            d, _ = detection_matrix(v, models, batch, cand[j:j + step], rng)
+            d, _ = detection_matrix(v, models, batch, cand[j:j + step], noise, node_ids=np.arange(j, min(j + step, len(cand))))
             out[:, j:j + step] = d <= target_s
+            if progress:
+                progress({"phase": phase, "done": min(j + step, len(cand)), "total": len(cand)})
         return out
 
-    hit = hits(int(o["batch_scenarios"]))  # [scenarios, candidates]
-    hit_val = hits(int(o["validation_scenarios"]))
+    import json
+
+    key_cfg = {k: val for k, val in v.items() if k != "placement"}
+    key = json.dumps([key_cfg, {k: o[k] for k in ("candidate_spacing_m", "batch_scenarios", "validation_scenarios")}, area.center_lat, area.center_lon, area.radius_m, getattr(risk_layer, "provenance", None)], sort_keys=True, default=str)
+    if key in _HIT_CACHE:
+        hit, hit_val = _HIT_CACHE[key]
+    else:
+        hit = hits(int(o["batch_scenarios"]), 10, "training")  # [scenarios, candidates]
+        hit_val = hits(int(o["validation_scenarios"]), 11, "validation")
+        _HIT_CACHE[key] = (hit, hit_val)
+        while len(_HIT_CACHE) > 4:
+            _HIT_CACHE.pop(next(iter(_HIT_CACHE)))
     covered_val = np.zeros(hit_val.shape[0], dtype=bool)
 
     chosen: list[int] = []
@@ -167,7 +187,7 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
         p, pv = float(covered.mean()), float(covered_val.mean())
         trace.append({"n": len(chosen), "p_within_target": p, "p_validation": pv})
         if progress:
-            progress(len(chosen), pv)
+            progress({"phase": "adding", "n": len(chosen), "p_validation": pv, "nodes": cand[chosen].tolist()})
         if meets(pv, float(o["target_probability"])):
             break
     return cand[chosen], trace

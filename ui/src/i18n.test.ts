@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SRC = dirname(fileURLToPath(import.meta.url));
 import { describe, expect, it } from "vitest";
 import { IT, translate } from "./i18n.tsx";
 import { WIZARD_STRINGS } from "./components/Wizard";
@@ -14,7 +17,7 @@ function sources(dir: string): string[] {
 describe("i18n", () => {
   it("has an Italian translation for every UI string", () => {
     const keys = new Set<string>();
-    for (const f of sources("src")) {
+    for (const f of sources(SRC)) {
       for (const m of readFileSync(f, "utf8").matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) keys.add(m[1]);
     }
     expect(keys.size).toBeGreaterThan(50);

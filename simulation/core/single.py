@@ -14,7 +14,10 @@ def run_single(cfg, nodes_xy: np.ndarray, gateway_xy: np.ndarray, ignition_xy, f
     models = build_models(v, area)
     w = v["weather"]
     batch = ScenarioBatch.single(float(ignition_xy[0]), float(ignition_xy[1]), w["wind_dir_deg"], w["wind_speed_ms"], w["temperature_c"], w["rh_pct"])
-    rng = np.random.default_rng(int(v["seed"]) + seed_offset)
+    from simulation.core.noise import NoiseSource
+    from simulation.core.sensors import NoiseWindow
+
+    noise = NoiseSource(int(v["seed"]) + seed_offset, stream=7)
     t = models.t
     nodes_xy = np.asarray(nodes_xy, dtype=float).reshape(-1, 2)
     f = v["sensors"]["fusion"]
@@ -23,7 +26,7 @@ def run_single(cfg, nodes_xy: np.ndarray, gateway_xy: np.ndarray, ignition_xy, f
     readings_out, alerts = [], []
     if len(nodes_xy):
         conc = models.smoke.concentration(batch, nodes_xy, t, models.fire)
-        rd = models.sensor.readings(conc, t, rng)
+        rd = models.sensor.readings(conc, t, NoiseWindow(noise, 0, np.arange(len(nodes_xy))))
         score = models.sensor.anomaly_score(rd, t)
         det, conf = first_detection_time(score, t, thr, int(f["persistence_samples"]))
         pdr = models.radio.delivery_probability(nodes_xy, gateway_xy)

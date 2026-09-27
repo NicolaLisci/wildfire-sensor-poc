@@ -52,9 +52,14 @@ class MonteCarloRunner:
 
     def run(self, progress=None, n_scenarios: int | None = None) -> RunResult:
         v = self.v
+        from simulation.core.noise import BLOCK, NoiseSource, scenario_rng
+
         n = int(n_scenarios or v["monte_carlo"]["scenarios"])
-        chunk = max(int(v["monte_carlo"]["chunk_size"]), 1)
-        rng = np.random.default_rng(int(v["seed"]))
+        # chunks are whole noise blocks so that results do not depend on the chunk size
+        chunk = max(BLOCK, int(v["monte_carlo"]["chunk_size"]) // BLOCK * BLOCK)
+        seed = int(v["seed"])
+        all_scen = make_scenarios(v, self.area, self.risk, n, scenario_rng(seed, 0))
+        noise = NoiseSource(seed, stream=1)
         pdr = self.models.radio.delivery_probability(self.nodes, self.gateway) if len(self.nodes) else np.zeros(0)
         target_s = float(v["detection"]["target_minutes"]) * 60.0
 
@@ -62,8 +67,8 @@ class MonteCarloRunner:
         done = 0
         while done < n:
             m = min(chunk, n - done)
-            batch = make_scenarios(v, self.area, self.risk, m, rng)
-            det, c = detection_matrix(v, self.models, batch, self.nodes, rng)
+            batch = all_scen.subset(slice(done, done + m))
+            det, c = detection_matrix(v, self.models, batch, self.nodes, noise, scen0=done)
             if det.shape[1]:
                 k = np.argmin(det, axis=1)
                 tf = det[np.arange(m), k]

@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from simulation import MODEL_VERSION
 from simulation.api import service
+from simulation.api.jobs import HEAVY, MANAGER
 from simulation.api.schemas import CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
 from simulation.core import monte_carlo
 
@@ -17,8 +18,11 @@ app = FastAPI(title="Wildfire Sensor Network Simulator", version=MODEL_VERSION)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
 
 
-def _call(fn, *a, **kw):
+def _call(fn, *a, heavy: bool = False, **kw):
     try:
+        if heavy:  # one heavy computation at a time: memory stays bounded on small instances
+            with HEAVY:
+                return fn(*a, **kw)
         return fn(*a, **kw)
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False)) from e
@@ -48,12 +52,37 @@ def placement(req: ConfigRequest):
         xy, trace = service.nodes_xy(cfg, None, req.gateway)
         return {"nodes": service.to_latlon(cfg, xy), "trace": trace}
 
-    return _call(go)
+    return _call(go, heavy=True)
+
+
+@app.post("/api/jobs/placement")
+def job_placement(req: ConfigRequest):
+    def validated():
+        service.make_config(req.config)  # 422 / 400 before queueing
+        return MANAGER.submit("placement", service.placement_job(req.config, req.gateway))
+
+    job = _call(validated)
+    return {"job_id": job.id, "status": job.status}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str):
+    job = MANAGER.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="job not found")
+    return job.public()
+
+
+@app.delete("/api/jobs/{job_id}")
+def job_cancel(job_id: str):
+    if not MANAGER.cancel(job_id):
+        raise HTTPException(status_code=404, detail="job not found")
+    return {"cancelled": True}
 
 
 @app.post("/api/simulate/montecarlo")
 def simulate_montecarlo(req: ConfigRequest):
-    return _call(service.montecarlo, req.config, req.nodes, req.gateway, req.label)
+    return _call(service.montecarlo, req.config, req.nodes, req.gateway, req.label, heavy=True)
 
 
 @app.post("/api/simulate/single")
@@ -63,12 +92,12 @@ def simulate_single(req: SingleRequest):
 
 @app.post("/api/sensitivity")
 def sensitivity(req: SensitivityRequest):
-    return _call(service.sensitivity, req.config, req.parameter, req.values, req.nodes, req.gateway, req.scenarios)
+    return _call(service.sensitivity, req.config, req.parameter, req.values, req.nodes, req.gateway, req.scenarios, heavy=True)
 
 
 @app.post("/api/compare")
 def compare(req: CompareRequest):
-    return _call(service.compare, [c.model_dump() for c in req.configs], req.scenarios)
+    return _call(service.compare, [c.model_dump() for c in req.configs], req.scenarios, heavy=True)
 
 
 @app.post("/api/layers/risk")

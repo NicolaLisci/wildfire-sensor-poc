@@ -33,6 +33,7 @@ const fireIcon = L.divIcon({ className: "", html: `<div class="fire">🔥</div>`
 
 interface Props {
   basemap: Basemap;
+  hideZoom?: boolean;
   center: LatLon;
   radius: number;
   onViewCenter?: (ll: LatLon) => void;
@@ -59,6 +60,17 @@ function ClickHandler({ onClick, onViewCenter }: { onClick: (ll: LatLon) => void
   return null;
 }
 
+/** Tells Leaflet to re-measure when its container is resized (e.g. full screen). */
+function ResizeWatch() {
+  const map = useMap();
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
 /** Keeps the whole study circle in view when the centre or the radius changes. */
 function FitArea({ center, radius }: { center: LatLon; radius: number }) {
   const map = useMap();
@@ -72,9 +84,10 @@ export function MapView(p: Props) {
   const { t } = useI18n();
   return (
     <MapContainer center={p.center} zoom={15} className={`map map-click-${p.clickMode}`} preferCanvas zoomControl={false}>
-      <ZoomControl position="topright" />
+      {!p.hideZoom && <ZoomControl position="topright" />}
       <TileLayer key={p.basemap} {...BASEMAPS[p.basemap]} />
       <FitArea center={p.center} radius={p.radius} />
+      <ResizeWatch />
       {/* halo + dashed stroke: readable on light maps and on satellite imagery */}
       <Circle key={`halo-${p.basemap}`} center={p.center} radius={p.radius} pathOptions={{ color: p.basemap === "satellite" ? "#000000" : "#ffffff", opacity: p.basemap === "satellite" ? 0.55 : 0.9, weight: 5, fill: false }} interactive={false} />
       <Circle key={`ring-${p.basemap}`} center={p.center} radius={p.radius} pathOptions={{ color: p.basemap === "satellite" ? "#ffffff" : "#1D2A22", weight: 2, dashArray: "8 6", fill: false }} interactive={false} />

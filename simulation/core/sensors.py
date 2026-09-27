@@ -18,8 +18,29 @@ from typing import Protocol
 import numpy as np
 
 
+class NoiseWindow:
+    """Noise for a window of scenarios x nodes (see core/noise.py)."""
+
+    def __init__(self, source, scen0: int, nodes: np.ndarray):
+        self.source, self.scen0, self.nodes = source, int(scen0), np.asarray(nodes, dtype=int)
+
+    def normal(self, channel: str, sigma: float, shape: tuple) -> np.ndarray:
+        n, m, k = shape
+        return self.source.normal(channel, sigma, self.scen0, n, self.nodes, k)
+
+
+class RngNoise:
+    """Adapter for a plain Generator (tests, quick experiments)."""
+
+    def __init__(self, rng: np.random.Generator):
+        self.rng = rng
+
+    def normal(self, channel: str, sigma: float, shape: tuple) -> np.ndarray:
+        return self.rng.normal(0.0, sigma, shape)
+
+
 class SensorModel(Protocol):
-    def readings(self, conc: np.ndarray, t: np.ndarray, rng: np.random.Generator) -> dict[str, np.ndarray]: ...
+    def readings(self, conc: np.ndarray, t: np.ndarray, noise, full: bool = True) -> dict[str, np.ndarray]: ...
 
     def anomaly_score(self, readings: dict[str, np.ndarray], t: np.ndarray) -> np.ndarray: ...
 
@@ -64,27 +85,32 @@ class NodeSensorModel:
     def has_voc(self) -> bool:
         return self.node_type in ("bme688", "fusion")
 
-    def _chain(self, signal, t, tau, interval, noise, rng):
+    def _chain(self, signal, t, tau, interval, sigma, noise, channel):
         dt = float(t[1] - t[0]) if len(t) > 1 else 1.0
         y = sample_and_hold(first_order_response(signal, dt, tau), t, interval)
-        if noise > 0:
+        if sigma > 0:
             # one noise draw per sample instant, held until the next sample
-            n = rng.normal(0.0, noise, y.shape)
-            y = y + sample_and_hold(n, t, interval)
+            y += sample_and_hold(noise.normal(channel, sigma, y.shape), t, interval)
         return y
 
-    def readings(self, conc, t, rng):
+    def readings(self, conc, t, noise, full: bool = True):
+        """Sensor readings. ``noise`` is a NoiseWindow / RngNoise or a Generator.
+        ``full=False`` skips channels the anomaly score does not use (PM1, PM10)."""
+        if isinstance(noise, np.random.Generator):
+            noise = RngNoise(noise)
         out: dict[str, np.ndarray] = {}
         if self.has_pm:
             p = self.pms
-            pm25 = self._chain(p["gain"] * conc, t, p["tau_s"], p["sampling_interval_s"], p["noise_sigma_ug_m3"], rng) + p["background_ug_m3"]
-            pm25 = np.maximum(pm25, 0.0)
+            pm25 = self._chain(p["gain"] * conc, t, p["tau_s"], p["sampling_interval_s"], p["noise_sigma_ug_m3"], noise, "pm25")
+            pm25 += p["background_ug_m3"]
+            np.maximum(pm25, 0.0, out=pm25)
             out["pm25"] = pm25
-            out["pm1"] = p["background_ug_m3"] * p["pm1_ratio"] + (pm25 - p["background_ug_m3"]) * p["pm1_ratio"]
-            out["pm10"] = p["background_ug_m3"] * p["pm10_ratio"] + (pm25 - p["background_ug_m3"]) * p["pm10_ratio"]
+            if full:
+                out["pm1"] = p["background_ug_m3"] * p["pm1_ratio"] + (pm25 - p["background_ug_m3"]) * p["pm1_ratio"]
+                out["pm10"] = p["background_ug_m3"] * p["pm10_ratio"] + (pm25 - p["background_ug_m3"]) * p["pm10_ratio"]
         if self.has_voc:
             b = self.bme
-            voc = self._chain(b["voc_per_pm"] * conc, t, b["tau_s"], b["sampling_interval_s"], b["noise_sigma"], rng) + b["background_voc"]
+            voc = self._chain(b["voc_per_pm"] * conc, t, b["tau_s"], b["sampling_interval_s"], b["noise_sigma"], noise, "voc") + b["background_voc"]
             out["voc"] = np.maximum(voc, 0.0)
             if b["t_gain_c_per_unit"] > 0:
                 out["temp_anomaly"] = b["t_gain_c_per_unit"] * conc / max(b["voc_threshold"], 1e-9)

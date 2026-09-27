@@ -1,4 +1,4 @@
-"""Golden values computed on macOS arm64 (2026-09-27, MODEL_VERSION 1.1.0).
+"""Golden values computed on macOS arm64 (2026-09-27, MODEL_VERSION 1.2.0).
 
 CI runs them on Linux x86_64: they pin that the same config and seed give
 the same numbers on different machines (spec §18). If a model change moves
@@ -9,8 +9,8 @@ import pytest
 from simulation.api import service
 
 GOLDEN = [
-    ({"monte_carlo": {"scenarios": 400}}, (0.9825, 0.5725, 8.5)),
-    ({"monte_carlo": {"scenarios": 400}, "weather": {"model": "monte_carlo"}, "sensors": {"node_type": "pms5003"}}, (0.9625, 0.65, 6.5)),
+    ({"monte_carlo": {"scenarios": 400}}, (0.995, 0.585, 8.0)),
+    ({"monte_carlo": {"scenarios": 400}, "weather": {"model": "monte_carlo"}, "sensors": {"node_type": "pms5003"}}, (0.9525, 0.66, 6.0)),
 ]
 
 

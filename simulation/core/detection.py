@@ -1,6 +1,8 @@
 """Per-node first detection time on the simulation time grid."""
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 
@@ -30,12 +32,49 @@ def first_detection_time(score: np.ndarray, t: np.ndarray, threshold: float, per
     return det, conf
 
 
-def detection_matrix(cfg_values: dict, models, batch, nodes_xy: np.ndarray, rng: np.random.Generator):
-    """Scenario x node detection times: plume -> sensor readings -> score."""
+def cell_budget() -> int:
+    """Max scenario x node x time cells held at once (each array = 8 bytes/cell).
+
+    Default 250k cells = 2 MB per array; the pipeline keeps about 15 such
+    arrays alive, so a chunk peaks around 30 MB whatever the run size.
+    """
+    return int(os.environ.get("SIM_CELL_BUDGET", 250_000))
+
+
+def detection_matrix(cfg_values: dict, models, batch, nodes_xy: np.ndarray, noise, scen0: int = 0, node_ids=None):
+    """Scenario x node detection times: plume -> sensor readings -> score.
+
+    Works in memory-bounded chunks over scenarios (multiples of the noise
+    block) and nodes; results do not depend on the chunking. ``noise`` is a
+    NoiseSource (chunk-invariant) or a plain Generator (single chunk).
+    """
+    from simulation.core.noise import BLOCK, NoiseSource
+    from simulation.core.sensors import NoiseWindow, RngNoise
+
     f = cfg_values["sensors"]["fusion"]
-    if nodes_xy.shape[0] == 0:
-        return np.full((batch.n, 0), np.inf), np.zeros((batch.n, 0))
-    conc = models.smoke.concentration(batch, nodes_xy, models.t, models.fire)
-    readings = models.sensor.readings(conc, models.t, rng)
-    score = models.sensor.anomaly_score(readings, models.t)
-    return first_detection_time(score, models.t, float(f["score_threshold"]), int(f["persistence_samples"]))
+    n, m, k = batch.n, nodes_xy.shape[0], len(models.t)
+    det = np.full((n, m), np.inf)
+    conf = np.zeros((n, m))
+    if m == 0 or n == 0:
+        return det, conf
+    ids = np.arange(m) if node_ids is None else np.asarray(node_ids)
+    if not isinstance(noise, NoiseSource):  # plain generator: one chunk, legacy behaviour
+        conc = models.smoke.concentration(batch, nodes_xy, models.t, models.fire)
+        rd = models.sensor.readings(conc, models.t, RngNoise(noise), full=False)
+        return first_detection_time(models.sensor.anomaly_score(rd, models.t), models.t, float(f["score_threshold"]), int(f["persistence_samples"]))
+    budget = cell_budget()
+    s_step = max(BLOCK, (budget // max(k, 1)) // BLOCK * BLOCK)
+    for s0 in range(0, n, s_step):
+        s1 = min(n, s0 + s_step)
+        sub = batch.subset(slice(s0, s1))
+        m_step = max(1, budget // ((s1 - s0) * k))
+        for j0 in range(0, m, m_step):
+            j1 = min(m, j0 + m_step)
+            conc = models.smoke.concentration(sub, nodes_xy[j0:j1], models.t, models.fire)
+            rd = models.sensor.readings(conc, models.t, NoiseWindow(noise, scen0 + s0, ids[j0:j1]), full=False)
+            del conc
+            score = models.sensor.anomaly_score(rd, models.t)
+            del rd
+            d, c = first_detection_time(score, models.t, float(f["score_threshold"]), int(f["persistence_samples"]))
+            det[s0:s1, j0:j1], conf[s0:s1, j0:j1] = d, c
+    return det, conf
