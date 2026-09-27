@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+simulation/results/*
+!simulation/results/.gitkeep
+ui/node_modules/
+ui/dist/
+.DS_Store
