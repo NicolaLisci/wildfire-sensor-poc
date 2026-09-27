@@ -165,8 +165,8 @@ Interface: `SmokeModel.concentration(sx, sy, t, scenario) -> ndarray
 
 - downwind distance s and crosswind offset c of each sensor from the
   ignition, in the frame rotated by wind direction;
-- σy(s) = a_y s^b_y, σz(s) = a_z s^b_z (defaults from Pasquill–Gifford
-  class D fits, `literature-derived`, Turner 1970 / Briggs);
+- σy(s) = a_y s (1 + b_y s)^-½, σz(s) = a_z s (1 + b_z s)^-½, Briggs (1973)
+  rural class D (a_y 0.08, b_y 0.0001, a_z 0.06, b_z 0.0015), `literature`;
 - C = Q(t_eff) / (π u_eff σy σz) × exp(−c²/2σy²) × ramp(t − t_arr) for s > 0;
 - t_arr = s / u_eff; ramp is a linear rise over `arrival_ramp_s` (assumed);
 - area source: σ0 = fire radius / 2 added in quadrature to σy (σ0/2 to σz);

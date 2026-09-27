@@ -105,3 +105,69 @@ Last verified: 2026-09-27.
 - ERA5 / Copernicus climate and weather data
 - Sardegna municipal-level AIB statistics
 - regional lookout / water-resource network from AIB Allegato 3
+
+## Simulation sources
+
+Sources used by the network design simulator (`simulation/`). Values taken
+from them are tagged `provenance: literature` in the config; everything
+else is `assumed` until measured.
+
+### SIM-WSN-ECOLIND-2025 — Simulated fire observables for WSN optimisation
+**Reference:** "Simulated fire observables as indicators for optimizing wireless sensor networks in wildfire risk monitoring", *Ecological Indicators* 175 (2025) 113509.  
+**URL:** https://www.sciencedirect.com/science/article/pii/S1470160X2500439X · open copy: https://repositorio.comillas.edu/xmlui/handle/11531/102063  
+**Use:** main methodological reference. Simulation-driven sensor placement as a multi-objective problem solved with NSGA-II, with stochastic ignition likelihood and weather; optimised layouts beat uniform grids and fixed-weather designs.  
+**Status in V1:** we follow the same structure (stochastic scenarios → simulated observables → optimisation) with a greedy single-objective optimiser; NSGA-II is future work.
+
+### SIM-WSN-TUNISIA-2026 — Satellite fire patterns and WSN planning (Tunisia)
+**Reference:** "An integrated, simulation-based framework linking satellite fire patterns and wireless sensor network planning in Tunisia", *Scientific Reports* (2026).  
+**URL:** https://www.nature.com/articles/s41598-026-46885-0  
+**Use:** related Mediterranean case linking satellite fire history to WSN planning; candidate reference for the risk-based ignition layer.
+
+### SIM-OSU-LORA — Oregon State University, LoRa-Based Wildfire Early Warning and Alert Network
+**URL:** https://eecs.engineering.oregonstate.edu/capstone/submission/pages/viewSingleProject.php?id=mq7zrMDsxx7WPCjt  
+**Use:** comparable system: low-power solar LoRa nodes sensing temperature, humidity and smoke particulates, gateway forwarding to a backend with alert logic and dashboard. Architecture reference, no performance data used.
+
+### SIM-FLAMMAP — USDA Forest Service FlamMap / FARSITE
+**URL:** https://research.fs.usda.gov/firelab/products/dataandtools/flammap  
+**Use:** future `FarsiteAdapter` for fire spread. Not integrated in V1.
+
+### SIM-WRF-SFIRE — WRF-SFIRE coupled atmosphere-fire model
+**URL:** https://github.com/openwfm/WRF-SFIRE  
+**Use:** future `WrfSfireAdapter`. Not integrated in V1.
+
+### SIM-QUICFIRE-TOOLS — QUIC-Fire tools
+**URL:** https://github.com/silvxlabs/quicfire-tools  
+**Use:** future `QuicFireAdapter`. Not integrated in V1.
+
+### SIM-HYSPLIT — NOAA HYSPLIT
+**URL:** https://www.arl.noaa.gov/hysplit/  
+**Use:** future `HysplitAdapter` replacing the parametric plume. Not integrated in V1.
+
+### SIM-NS3-LORAWAN — ns-3 LoRaWAN module
+**URL:** https://github.com/signetlabdei/lorawan  
+**Use:** future `Ns3LoRaAdapter` replacing the log-distance link model. Not integrated in V1.
+
+### SIM-URBANSKI-2014 — Wildland fire emission factors
+**Reference:** Urbanski, S. (2014). Wildland fire emissions, carbon, and climate: Emission factors. *Forest Ecology and Management* 317, 51–60.  
+**Use:** PM2.5 emission factor order of magnitude (`fire.ef_pm25_g_per_kg` = 12 g/kg, temperate forest range).
+
+### SIM-BRIGGS-1973 — Rural dispersion coefficients
+**Reference:** Briggs, G. A. (1973), rural dispersion curves, as tabulated in Hanna, Briggs & Hosker (1982), *Handbook on Atmospheric Diffusion*, DOE/TIC-11223.  
+**Use:** class D σy, σz coefficients of the parametric plume shape. The plume model itself is not a validated dispersion model.
+
+### SIM-PMS5003-DS — Plantower PMS5003 datasheet
+**Use:** response time (≤ 10 s) and warm-up (30 s). Outdoor smoke sensitivity is not in the datasheet and is `assumed`.
+
+### SIM-BME688-DS — Bosch Sensortec BME688 datasheet
+**Use:** gas sensor stabilisation time. The BME688 gas signal is a non-specific VOC proxy; it does not identify smoke.
+
+### SIM-SX1262-DS — Semtech SX1261/2 datasheet
+**Use:** receiver sensitivity per spreading factor at 125 kHz.
+
+### SIM-ETSI-EN300220 — ETSI EN 300 220 (SRD 863–870 MHz)
+**Use:** 14 dBm e.r.p. transmit power limit in the EU868 band.
+
+### OSM-OVERPASS-SIBIRI — OpenStreetMap features around Sibiri
+**Publisher:** OpenStreetMap contributors, via Overpass API. Licence ODbL 1.0.  
+**File:** `simulation/data/sibiri/osm_features.geojson` (fetch date and OSM base timestamp inside the file).  
+**Use:** roads/tracks, buildings and agricultural land use for the ignition-risk layer. Refresh with `make fetch-osm`.

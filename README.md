@@ -13,6 +13,7 @@ Start with the cheapest useful sensing PoC, validate it with real data, then add
 - `docs/multimodal-network-references.md` — research supporting the multimodal architecture
 - `docs/sardinia-wildfire-baseline.md` — wildfire problem analysis for Sardinia
 - `data/sardinia-wildfires.csv` — initial normalized dataset
+- `docs/simulator-v1.md` — sensor network design simulator (Monte Carlo + web UI) for Sibiri
 - more research / hardware notes will be added as the PoC evolves
 
 ## Design principles

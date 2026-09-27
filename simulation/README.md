@@ -1,5 +1,13 @@
 # Sibiri simulation
 
+> **V1 is here.** The modular simulator with web UI, provenance-tagged
+> parameters and reproducible run records is documented in
+> [`docs/simulator-v1.md`](../docs/simulator-v1.md). The v0 model below is
+> kept frozen in `legacy_v0.py` as a baseline; `simulator.py` runs it when
+> given the JSON config.
+
+## v0 baseline
+
 This folder contains a first-order Monte Carlo model for testing fixed sensor-network density around Sibiri.
 
 Center:

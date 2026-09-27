@@ -99,10 +99,10 @@ class Fire(Section):
 
 class Plume(Section):
     model: Param = P("parametric", "assumed", "parametric | hysplit")
-    sigma_y_a: Param = P(0.08, "literature", "Pasquill-Gifford class D power-law fit (Turner 1970)")
-    sigma_y_b: Param = P(0.9, "literature", "Pasquill-Gifford class D power-law fit (Turner 1970)")
-    sigma_z_a: Param = P(0.06, "literature", "Pasquill-Gifford class D power-law fit (Turner 1970)")
-    sigma_z_b: Param = P(0.85, "literature", "Pasquill-Gifford class D power-law fit (Turner 1970)")
+    sigma_y_a: Param = P(0.08, "literature", "Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2; as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion")
+    sigma_y_b: Param = P(0.0001, "literature", "Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2; as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion")
+    sigma_z_a: Param = P(0.06, "literature", "Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2; as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion")
+    sigma_z_b: Param = P(0.0015, "literature", "Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2; as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion")
     u_min_ms: Param = P(0.5, "assumed", "floor on advection speed")
     calm_speed_ms: Param = P(0.3, "assumed", "isotropic diffusive front speed for calm / upwind")
     arrival_ramp_s: Param = P(60.0, "assumed", "linear rise after arrival")

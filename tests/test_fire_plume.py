@@ -89,3 +89,10 @@ def test_emission_uses_fire_front_not_whole_area():
     q = fire.emission_rate(np.array([300.0]), b)[0][0]
     # front perimeter 2*pi*15 m, advancing 0.05 m/s, 1.5 kg/m2, 12 g/kg -> ~85 g/s
     assert abs(q - 2 * np.pi * 15.0 * 0.05 * 1.5 * 12.0 * 1e6) / q < 1e-9
+
+
+def test_spread_follows_briggs_rural_class_d():
+    _, smoke = _models()
+    x = np.array([100.0, 500.0, 1000.0])
+    assert np.allclose(smoke._sy(x), 0.08 * x / np.sqrt(1 + 0.0001 * x))
+    assert np.allclose(smoke._sz(x), 0.06 * x / np.sqrt(1 + 0.0015 * x))

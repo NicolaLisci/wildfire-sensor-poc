@@ -171,22 +171,26 @@ plume:
   sigma_y_a:
     value: 0.08
     provenance: literature
-    source: Pasquill-Gifford class D power-law fit (Turner 1970)
+    source: 'Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2;
+      as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion'
     note: ''
   sigma_y_b:
-    value: 0.9
+    value: 0.0001
     provenance: literature
-    source: Pasquill-Gifford class D power-law fit (Turner 1970)
+    source: 'Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2;
+      as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion'
     note: ''
   sigma_z_a:
     value: 0.06
     provenance: literature
-    source: Pasquill-Gifford class D power-law fit (Turner 1970)
+    source: 'Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2;
+      as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion'
     note: ''
   sigma_z_b:
-    value: 0.85
+    value: 0.0015
     provenance: literature
-    source: Pasquill-Gifford class D power-law fit (Turner 1970)
+    source: 'Briggs (1973) rural dispersion, class D: sigma = a x (1 + b x)^-1/2;
+      as tabulated in Hanna, Briggs & Hosker (1982), Handbook on Atmospheric Diffusion'
     note: ''
   u_min_ms:
     value: 0.5

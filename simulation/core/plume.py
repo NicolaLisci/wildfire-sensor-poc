@@ -1,8 +1,8 @@
 """Smoke models.
 
 ``ParametricPlumeModel`` is a DECLARED PARAMETRIC model, not a physical
-dispersion model. It has a Gaussian-plume shape with power-law spread
-(Pasquill-Gifford class D fits), an advective arrival time, a linear rise
+dispersion model. It has a Gaussian-plume shape with Briggs (1973) rural
+class D spread, sigma = a x (1 + b x)^-1/2, an advective arrival time, a linear rise
 after arrival and an isotropic diffusive term so that calm-wind and upwind
 cases still see smoke near the source. Concentration is PM2.5 in µg/m³ at
 ground level. ``HysplitAdapter`` implements the same protocol and is a stub.
@@ -23,7 +23,7 @@ class ParametricPlumeModel:
     """Terms (all parameters from config):
 
     - advective plume: ground_fraction * Q / (pi u sy sz) * exp(-c^2 / 2 sy^2),
-      sy^2 = (a_y s^b_y)^2 + sigma0^2 with sigma0 = fire radius / 2 (area
+      sy^2 = sigma_y(s)^2 + sigma0^2 with sigma0 = fire radius / 2 (area
       source), zero before arrival s / u, linear ramp after;
       weighted by clip(u / calm_transition_ms, 0, 1) so that it vanishes in calm wind;
     - diffusive puff: ground_fraction * Q / (pi calm sr h_mix) * exp(-r^2 / 2 sr^2),
@@ -41,10 +41,10 @@ class ParametricPlumeModel:
         self.h_mix, self.windy_share = float(mixing_height_m), float(windy_diffusive_share)
 
     def _sy(self, s):
-        return np.maximum(self.ay * s**self.by, self.floor)
+        return np.maximum(self.ay * s / np.sqrt(1.0 + self.by * s), self.floor)
 
     def _sz(self, s):
-        return np.maximum(self.az * s**self.bz, self.floor)
+        return np.maximum(self.az * s / np.sqrt(1.0 + self.bz * s), self.floor)
 
     def concentration(self, batch, nodes_xy, t, fire):
         t = np.asarray(t, dtype=float)
