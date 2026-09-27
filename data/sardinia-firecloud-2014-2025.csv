@@ -1,0 +1,13 @@
+year,fire_count,forest_ha,pasture_ha,other_ha,total_ha,mean_ha_per_fire,count_definition,status,source_id
+2014,4796,2687.20,4311.45,8858.42,15857.06,3.31,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2015,3132,1368.37,1561.92,5626.22,8556.51,2.73,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2016,2663,3840.33,4864.04,6499.57,15203.93,5.71,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2017,3736,5653.94,1144.60,6709.72,13508.25,3.62,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2018,1338,54.72,99.04,1970.73,2124.49,1.59,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2019,3344,1929.61,687.54,4274.99,6892.13,2.06,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2020,2522,2047.06,1266.48,4887.50,8201.03,3.25,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2021,3231,6885.99,7932.64,13140.80,27959.43,8.65,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2022,2725,1249.12,1084.91,7669.73,10003.76,3.67,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2023,2693,1063.97,254.25,6976.77,8294.99,3.08,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2024,2306,2846.43,451.14,8248.16,11545.73,5.01,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
+2025,2910,1582.79,846.38,11234.81,13663.98,4.70,all_Fire_Cloud_ignitions,final,RAS-AIB-2026-A5
