@@ -32,6 +32,20 @@ configuration (value + provenance for every parameter), seed, model
 version, git commit, timestamp and results. Same config and seed give the
 same results.
 
+## Online deployment
+
+`Dockerfile` builds the UI and the API into one image; `render.yaml` is a
+Render Blueprint (free web service, Frankfurt, health check `/api/health`,
+`autoDeployTrigger: checksPass`). Environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIM_MAX_SCENARIOS` | 100 000 locally, 20 000 in the image | max scenarios per request |
+| `SIM_RESULTS_DIR` | `simulation/results`, `/tmp/results` in the image | where run records are written |
+
+On the free plan the service sleeps after inactivity and the disk is
+ephemeral: download a run's JSON from the results drawer to keep it.
+
 ## Pipeline
 
 ```text
