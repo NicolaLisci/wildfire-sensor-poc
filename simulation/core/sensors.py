@@ -29,6 +29,16 @@ class NoiseWindow:
         return self.source.normal(channel, sigma, self.scen0, n, self.nodes, k)
 
 
+class PairNoise:
+    """Noise for explicit (scenario, node) pairs, shape [P, 1, k]."""
+
+    def __init__(self, source, scen: np.ndarray, nodes: np.ndarray):
+        self.source, self.scen, self.nodes = source, np.asarray(scen, dtype=int), np.asarray(nodes, dtype=int)
+
+    def normal(self, channel: str, sigma: float, shape: tuple) -> np.ndarray:
+        return self.source.normal_pairs(channel, sigma, self.scen, self.nodes, shape[-1])[:, None, :]
+
+
 class RngNoise:
     """Adapter for a plain Generator (tests, quick experiments)."""
 

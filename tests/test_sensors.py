@@ -83,3 +83,22 @@ def test_gain_scales_signal():
     rng = np.random.default_rng(0)
     assert hi.readings(_step(), T, rng)["pm25"][0, 0, -1] > lo.readings(_step(), T, rng)["pm25"][0, 0, -1]
     assert isinstance(lo, NodeSensorModel)
+
+
+def _reference_lag(x, dt, tau):
+    """The original loop implementation, kept as the reference."""
+    a = np.exp(-dt / tau)
+    y = np.empty_like(x, dtype=float)
+    prev = np.zeros(x.shape[:-1])
+    for k in range(x.shape[-1]):
+        prev = a * prev + (1.0 - a) * x[..., k]
+        y[..., k] = prev
+    return y
+
+
+def test_first_order_response_matches_the_reference_loop():
+    rng = np.random.default_rng(0)
+    x = rng.gamma(2.0, 50.0, (7, 5, 121))
+    for tau in (5.0, 10.0, 30.0, 300.0):
+        assert np.allclose(first_order_response(x, 30.0, tau), _reference_lag(x, 30.0, tau), rtol=1e-12, atol=1e-12)
+

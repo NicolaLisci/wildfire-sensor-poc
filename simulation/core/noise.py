@@ -35,5 +35,23 @@ class NoiseSource:
         return out
 
 
+    def normal_pairs(self, channel: str, sigma: float, scen: np.ndarray, nodes: np.ndarray, k: int) -> np.ndarray:
+        """Noise [P, k] for pairs (scenario scen[p], node nodes[p]): the same values
+        normal() would give for those cells, drawn only for the requested pairs."""
+        out = np.empty((len(scen), k))
+        cid = _channel_id(channel)
+        blocks = scen // BLOCK
+        order = np.lexsort((nodes, blocks))
+        keys = np.stack([blocks[order], nodes[order]], axis=1)
+        starts = np.r_[0, np.flatnonzero(np.any(np.diff(keys, axis=0) != 0, axis=1)) + 1, len(order)]
+        for a, b in zip(starts[:-1], starts[1:]):
+            idx = order[a:b]
+            blk, j = int(keys[a, 0]), int(keys[a, 1])
+            g = np.random.default_rng([self.seed, self.stream, cid, blk, j])
+            block = g.normal(0.0, sigma, (BLOCK, k))
+            out[idx] = block[scen[idx] - blk * BLOCK]
+        return out
+
+
 def scenario_rng(seed: int, stream: int = 0) -> np.random.Generator:
     return np.random.default_rng([int(seed), int(stream), 0x5CE9A])

@@ -50,8 +50,12 @@ class ParametricPlumeModel:
         t = np.asarray(t, dtype=float)
         theta = np.radians(batch.wind_dir_deg + 180.0)  # direction the wind blows TO
         ux, uy = np.sin(theta)[:, None], np.cos(theta)[:, None]
-        dx = nodes_xy[None, :, 0] - batch.ix[:, None]
-        dy = nodes_xy[None, :, 1] - batch.iy[:, None]
+        if nodes_xy.ndim == 3:  # per-scenario nodes [n, m, 2] (pairwise evaluation)
+            dx = nodes_xy[:, :, 0] - batch.ix[:, None]
+            dy = nodes_xy[:, :, 1] - batch.iy[:, None]
+        else:
+            dx = nodes_xy[None, :, 0] - batch.ix[:, None]
+            dy = nodes_xy[None, :, 1] - batch.iy[:, None]
         s = dx * ux + dy * uy  # downwind distance [n, m]
         c = np.abs(-dx * uy + dy * ux)  # crosswind distance
         u = np.maximum(batch.wind_speed_ms, self.u_min)[:, None, None]
@@ -98,3 +102,28 @@ def build_smoke(cfg_values: dict) -> SmokeModel:
     if m == "hysplit":
         raise NotImplementedError("HysplitAdapter: not implemented in V1")
     raise ValueError(f"unknown plume model: {m}")
+
+
+def advective_bound_terms(model: "ParametricPlumeModel", batch, nodes_xy, t_max: float, r_fire_max: float):
+    """Pieces of an upper bound of the plume concentration over t <= t_max.
+
+    Returns (adv_factor [n,m], dif_possible [n,m], w_adv [n,1], w_dif [n,1], u [n,1]) such that
+    C_adv(t) <= Qmax * ground_fraction * adv_factor and C_dif(t) = 0 where not dif_possible.
+    """
+    theta = np.radians(batch.wind_dir_deg + 180.0)
+    ux, uy = np.sin(theta)[:, None], np.cos(theta)[:, None]
+    dx = nodes_xy[None, :, 0] - batch.ix[:, None]
+    dy = nodes_xy[None, :, 1] - batch.iy[:, None]
+    s = dx * ux + dy * uy
+    c = np.abs(-dx * uy + dy * ux)
+    u = np.maximum(batch.wind_speed_ms, model.u_min)[:, None]
+    s_pos = np.maximum(s, model.floor)
+    sy_lo, sz_lo = model._sy(s_pos), model._sz(s_pos)  # true sigmas are >= these (sigma0 >= 0)
+    sy_hi2 = sy_lo**2 + (r_fire_max / 2.0) ** 2  # true sigma_y is <= this
+    reach = (s > 0.0) & (s_pos / u < t_max)  # ramp > 0 needs t > s/u
+    adv = np.where(reach, np.exp(-(c**2) / (2.0 * sy_hi2)) / (np.pi * u * sy_lo * sz_lo), 0.0)
+    r = np.hypot(dx, dy)
+    dif_possible = r / model.calm < t_max  # ramp_d > 0 needs t > r / calm
+    w_adv = np.clip(batch.wind_speed_ms / model.calm_transition, 0.0, 1.0)[:, None]
+    w_dif = 1.0 - (1.0 - model.windy_share) * w_adv
+    return adv, dif_possible, w_adv, w_dif
