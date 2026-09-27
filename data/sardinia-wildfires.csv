@@ -1,0 +1,7 @@
+year,period,total_burned_ha,forest_burned_ha,fire_count,status,source
+2021,calendar_year,20587,6147,,final,ISPRA_EFFIS
+2022,2022-06-01_to_2022-08-31,,206,,seasonal,ISPRA
+2023,calendar_year,2520,482,,final,ISPRA_EFFIS
+2024,calendar_year,5524,1734,,final,ISPRA_EFFIS
+2025,2025-06-15_to_2025-09-15,3031,,,seasonal,ISPRA_EFFIS
+2026,through_2026-08-02,9478.69,157,1550,partial,Regione_Sardegna
