@@ -52,3 +52,14 @@ def test_job_can_be_cancelled():
 
 def test_unknown_job_is_404():
     assert TestClient(app).get("/api/jobs/nope").status_code == 404
+
+
+def test_lattice_placement_is_not_blocked_by_a_running_optimizer():
+    c = TestClient(app)
+    big = {"placement": {"strategy": "optimized", "optimized": {"batch_scenarios": 3000, "validation_scenarios": 3000, "candidate_spacing_m": 60}}, "seed": 123}
+    job_id = c.post("/api/jobs/placement", json={"config": big}).json()["job_id"]
+    time.sleep(0.5)
+    t0 = time.time()
+    r = c.post("/api/placement", json={"config": {"placement": {"strategy": "hex", "node_count": 20}}})
+    assert r.status_code == 200 and time.time() - t0 < 2.0
+    c.delete(f"/api/jobs/{job_id}")

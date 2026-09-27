@@ -18,6 +18,10 @@ import { toLatLon, type LatLon } from "./geo";
 import { useI18n, type Lang } from "./i18n.tsx";
 import { DEFAULT_PARAMS, isSibiri, toConfig, type Params } from "./params";
 import { dismissWizard, shouldShowWizard } from "./wizard";
+import { MapTools, type Sheet } from "./components/MapTools";
+import { OptimizerProgress } from "./components/OptimizerProgress";
+import { PHONE, useMedia } from "./useMedia";
+import type { JobProgress } from "./api";
 
 type Tab = "mc" | "single" | "sensitivity" | "compare" | "node";
 type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean };
@@ -52,6 +56,12 @@ export function App() {
   const [wizard, setWizard] = useState(() => shouldShowWizard(store));
 
   const config = useMemo(() => toConfig(params), [params]);
+  const phone = useMedia(PHONE);
+  const [mapFull, setMapFull] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [overlayEl, setOverlayEl] = useState<HTMLDivElement | null>(null);
+  const [job, setJob] = useState<{ id: string; progress: JobProgress | null } | null>(null);
+  useEffect(() => { if (!phone) { setMapFull(false); setSheet(null); } }, [phone]);
   const touch = () => setStale(true);
   const changeParams = (p: Partial<Params>) => { setParams((q) => ({ ...q, ...p })); touch(); };
 
@@ -59,13 +69,30 @@ export function App() {
     setBusy("place");
     setError(null);
     try {
-      const r = await api.placement(cfg, gw);
-      setNodes(r.nodes);
-      setTrace(r.trace ?? null);
+      if (cfg.placement?.strategy === "optimized") {
+        // long run: background job, nodes appear on the map as they are added
+        const frame = { lat0: cfg.area.center_lat, lon0: cfg.area.center_lon };
+        const { job_id } = await api.startPlacementJob(cfg, gw);
+        setJob({ id: job_id, progress: null });
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 400));
+          const j = await api.job<{ nodes: LatLon[]; trace: MCResponse["trace"] }>(job_id);
+          setJob({ id: job_id, progress: j.progress });
+          if (j.progress?.nodes) setNodes(j.progress.nodes.map(([x, y]) => toLatLon(frame, x, y)));
+          if (j.status === "done" && j.result) { setNodes(j.result.nodes); setTrace(j.result.trace ?? null); break; }
+          if (j.status === "error") throw new Error(j.error ?? "optimizer failed");
+          if (j.status === "cancelled") break;
+        }
+      } else {
+        const r = await api.placement(cfg, gw);
+        setNodes(r.nodes);
+        setTrace(r.trace ?? null);
+      }
       touch();
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setJob(null);
       setBusy(null);
     }
   }, [config, gateway]);
@@ -126,8 +153,52 @@ export function App() {
     });
   }, [run, layers.ignitions, FRAME]);
 
+  const basemapSwitch = (
+    <div className="basemap-switch" role="radiogroup" aria-label={t("Base map")}>
+      {(["street", "satellite", "topo"] as Basemap[]).map((b) => (
+        <button key={b} role="radio" aria-checked={basemap === b} className={basemap === b ? "on" : ""} onClick={() => pickBasemap(b)}>
+          <span className={`swatch swatch-${b}`} aria-hidden="true" />
+          {t({ street: "Street map", satellite: "Satellite", topo: "Topographic" }[b])}
+        </button>
+      ))}
+    </div>
+  );
+  const mcLayers = (
+    <>
+      <fieldset className="layer-toggles">
+        <legend>{t("Map layers")}</legend>
+        {([["heatmap", t("Detection heatmap")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
+          <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
+        ))}
+      </fieldset>
+      <div className="legend-notes">
+        {layers.heatmap && hm && (
+          <div className="ramp">
+            <span>{t("P(detected within {m} min) by ignition cell", { m: params.target })}</span>
+            <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${detectionRamp(6).map(rgba).join(",")})` }} />
+            <div className="ramp-ticks"><span>0%</span><span>50%</span><span>100%</span></div>
+          </div>
+        )}
+        {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
+        {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
+        {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
+      </div>
+    </>
+  );
+  const smokeLegend = (
+    <>
+      <strong>{t("Smoke at ground level (PM2.5)")}</strong>
+      <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${[5, 50, 500, 5000].map((c) => rgba(smokeColor(c * 1.01))).join(",")})` }} />
+      <div className="ramp-ticks"><span>5</span><span>50</span><span>500</span><span>5000 µg/m³</span></div>
+      <p className="legend-note">{t("Parametric plume at the time shown by the slider. The shaded square is the computed area.")}</p>
+    </>
+  );
+  const windDial = (inline: boolean) => (
+    <WindDial inline={inline} dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode === "random"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
+  );
+
   return (
-    <div className="app">
+    <div className={`app${mapFull ? " map-full" : ""}`}>
       <header>
         <div className="brand">
           <h1>{t("Wildfire network simulator")}</h1>
@@ -154,6 +225,8 @@ export function App() {
         <div className="map-wrap">
           <MapView
             basemap={basemap}
+            hideZoom={phone}
+            refitKey={mapFull}
             center={center}
             radius={params.radius}
             nodes={nodes}
@@ -181,64 +254,49 @@ export function App() {
             {tab === "single" && singleOverlay}
           </MapView>
 
-          <div className="basemap-switch" role="radiogroup" aria-label={t("Base map")}>
-            {(["street", "satellite", "topo"] as Basemap[]).map((b) => (
-              <button key={b} role="radio" aria-checked={basemap === b} className={basemap === b ? "on" : ""} onClick={() => pickBasemap(b)}>
-                <span className={`swatch swatch-${b}`} aria-hidden="true" />
-                {t({ street: "Street map", satellite: "Satellite", topo: "Topographic" }[b])}
-              </button>
-            ))}
-          </div>
-
-          {(tab === "mc" || tab === "single") && (
-            <WindDial dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode === "random"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
-          )}
-
-          {tab === "mc" && (
-            <div className="map-legend">
-              <fieldset className="layer-toggles">
-                <legend>{t("Map layers")}</legend>
-                {([["heatmap", t("Detection heatmap")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
-                  <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
-                ))}
-              </fieldset>
-              <div className="legend-notes">
-              {layers.heatmap && hm && (
-                <div className="ramp">
-                  <span>{t("P(detected within {m} min) by ignition cell", { m: params.target })}</span>
-                  <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${detectionRamp(6).map(rgba).join(",")})` }} />
-                  <div className="ramp-ticks"><span>0%</span><span>50%</span><span>100%</span></div>
-                </div>
-              )}
-              {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
-              {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
-              {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
-              </div>
-            </div>
-          )}
-
-          {tab === "single" && singleOverlay && (
-            <div className="map-legend smoke-legend">
-              <strong>{t("Smoke at ground level (PM2.5)")}</strong>
-              <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${[5, 50, 500, 5000].map((c) => rgba(smokeColor(c * 1.01))).join(",")})` }} />
-              <div className="ramp-ticks"><span>5</span><span>50</span><span>500</span><span>5000 µg/m³</span></div>
-              <p className="legend-note">{t("Parametric plume at the time shown by the slider. The shaded square is the computed area.")}</p>
-            </div>
+          {phone ? (
+            <MapTools
+              fullscreen={mapFull}
+              onFullscreen={() => { setMapFull((f) => !f); setSheet(null); }}
+              sheet={sheet}
+              onSheet={setSheet}
+              showWind={tab === "mc" || tab === "single"}
+              windDir={params.windDir}
+              windSpeed={params.windSpeed}
+              windRandom={tab === "mc" && params.windMode === "random"}
+              layers={<div className="sheet-layers">{basemapSwitch}{tab === "mc" ? mcLayers : tab === "single" && singleOverlay ? smokeLegend : null}</div>}
+              wind={windDial(true)}
+            />
+          ) : (
+            <>
+              {basemapSwitch}
+              {(tab === "mc" || tab === "single") && windDial(false)}
+              {tab === "mc" && <div className="map-legend">{mcLayers}</div>}
+              {tab === "single" && singleOverlay && <div className="map-legend smoke-legend">{smokeLegend}</div>}
+            </>
           )}
 
           {tab === "mc" && (run || error || busy === "run") && !showResults && (
             <ResultsSummary run={run} error={error} running={busy === "run"} stale={stale} onOpen={() => setShowResults(true)} />
           )}
           {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
+          {mapFull && (
+            <div className="map-full-actions">
+              {tab === "mc" && <RunButton busy={busy} nodeCount={nodes.length} />}
+              <div ref={setOverlayEl} className="map-full-slot" />
+            </div>
+          )}
         </div>
 
         <aside>
           <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy} nodeCount={nodes.length} /> : undefined}>
           {tab === "mc" && (
             <>
+              {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
               <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} />
+              {job && <OptimizerProgress progress={job.progress} target={params.targetProbability} onCancel={() => api.cancelJob(job.id)} />}
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
                   {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}
@@ -247,7 +305,7 @@ export function App() {
             </>
           )}
           {tab === "single" && (
-            <SingleScenario params={params} config={config} nodes={nodes} gateway={gateway} ignition={ignition} selectedNode={selectedNode} onParams={changeParams} onOverlay={setSingleOverlay} onNodeStates={setNodeStates} onSelectNode={setSelectedNode} />
+            <SingleScenario params={params} config={config} nodes={nodes} gateway={gateway} ignition={ignition} selectedNode={selectedNode} onParams={changeParams} onOverlay={setSingleOverlay} onNodeStates={setNodeStates} onSelectNode={setSelectedNode} playerTarget={mapFull ? overlayEl : null} />
           )}
           {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}

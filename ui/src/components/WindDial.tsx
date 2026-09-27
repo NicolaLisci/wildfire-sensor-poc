@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Drag the arrow to set where the wind blows and how strong it is. */
-export function WindDial({ dirFrom, speed, random, onChange }: Props) {
+export function WindDial({ dirFrom, speed, random, onChange, inline = false }: Props & { inline?: boolean }) {
   const { t, n } = useI18n();
   const svg = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
@@ -37,7 +37,7 @@ export function WindDial({ dirFrom, speed, random, onChange }: Props) {
   const [vx, vy] = windToVector(dirFrom, speed, R);
   const ang = (Math.atan2(vy, vx) * 180) / Math.PI;
   return (
-    <div className={`wind-dial${random ? " is-random" : ""}`}>
+    <div className={`wind-dial${random ? " is-random" : ""}${inline ? " inline" : ""}`}>
       <svg
         ref={svg}
         viewBox={`0 0 ${SIZE} ${SIZE}`}

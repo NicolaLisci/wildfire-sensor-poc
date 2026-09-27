@@ -26,6 +26,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   test(`wind rose keeps its size while dragged (${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await open(page);
+    if (viewport.width < 900) await page.getByRole("button", { name: "Vento" }).click(); // phones: the rose lives in the wind sheet
     const dial = page.locator(".wind-dial");
     await dial.scrollIntoViewIfNeeded();
     const before = await size(dial);

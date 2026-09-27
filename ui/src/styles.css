@@ -463,3 +463,54 @@ main > aside { padding: 0; overflow: hidden; display: flex; }
 .part-card { height: 360px; max-height: calc(100% - 120px); display: flex; flex-direction: column; }
 .part-card dl { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .part-card-nav { margin-top: auto; }
+
+/* ---- phone map: round tool buttons, one bottom sheet, compact chrome ---- */
+.map-tools { position: absolute; z-index: 800; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; }
+.tool {
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.96); display: grid; place-items: center;
+  cursor: pointer; color: var(--ink); position: relative; box-shadow: 0 2px 8px rgba(29,42,34,0.15); padding: 0;
+}
+.tool.on { background: var(--ink); color: #fff; }
+.tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wind-tool svg line { stroke: var(--smoke); stroke-width: 2.6; }
+.wind-tool.on svg line { stroke: #fff; }
+.wind-tool .tool-head { fill: var(--smoke); stroke: none; }
+.wind-tool .tool-q { font-size: 12px; fill: currentColor; stroke: none; }
+.tool-label { position: absolute; right: -4px; bottom: -4px; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.map-sheet {
+  position: absolute; z-index: 900; left: 0; right: 0; bottom: 0; height: min(360px, 62%); background: var(--panel);
+  border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(29,42,34,0.25); display: flex; flex-direction: column;
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; }
+.sheet-head h2 { margin: 0; font-size: 1rem; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 16px 16px; }
+.sheet-layers { display: flex; flex-direction: column; gap: 12px; }
+.sheet-layers .basemap-switch { position: static; align-self: flex-start; }
+.sheet-layers .layer-toggles label { font-size: 0.95rem; margin: 6px 0; }
+.wind-dial.inline { position: static; width: 170px; margin: 4px auto 0; border: 0; background: none; }
+.wind-dial.inline svg { width: 150px; height: 150px; margin: 0 auto; }
+.notice-mobile { font-size: 0.8rem; color: var(--ink-2); margin: 0 0 10px; }
+@media (max-width: 900px) {
+  .brand p { display: none; }
+  .brand h1 { font-size: 1.1rem; padding-right: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header { padding-top: 8px; }
+  .leaflet-control-attribution { font-size: 9px; line-height: 1.3; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .results-chip { bottom: 12px; }
+}
+
+/* ---- full-screen map on phones ---- */
+.app.map-full .map-wrap { position: fixed; inset: 0; z-index: 1500; height: 100dvh; min-height: 0; }
+.map-full-actions { position: absolute; z-index: 850; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.map-full-slot:empty { display: none; }
+.app.map-full .results-chip { bottom: calc(76px + env(safe-area-inset-bottom)); }
+.mini-player { display: grid; grid-template-columns: 76px 1fr auto auto; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(29,42,34,0.2); }
+.mini-player button.secondary { margin: 0; padding: 7px; }
+.alert-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--alert); color: #fff; font-weight: 700; font-size: 12px; display: grid; place-items: center; }
+
+/* ---- optimizer progress ---- */
+.optimizer-progress { margin: 8px 0 12px; }
+.optimizer-progress p { margin: 6px 0 2px; font-size: 0.85rem; color: var(--ink-2); }
+.progress-track { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress-track span { display: block; height: 100%; background: var(--action); transition: width 0.3s ease; }
+
+.sheet-layers .layer-toggles legend { display: none; }

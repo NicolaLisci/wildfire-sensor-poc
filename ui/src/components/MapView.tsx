@@ -34,6 +34,7 @@ const fireIcon = L.divIcon({ className: "", html: `<div class="fire">🔥</div>`
 interface Props {
   basemap: Basemap;
   hideZoom?: boolean;
+  refitKey?: unknown;
   center: LatLon;
   radius: number;
   onViewCenter?: (ll: LatLon) => void;
@@ -72,11 +73,12 @@ function ResizeWatch() {
 }
 
 /** Keeps the whole study circle in view when the centre or the radius changes. */
-function FitArea({ center, radius }: { center: LatLon; radius: number }) {
+function FitArea({ center, radius, refitKey }: { center: LatLon; radius: number; refitKey?: unknown }) {
   const map = useMap();
   useEffect(() => {
+    map.invalidateSize();
     map.fitBounds(L.latLng(center[0], center[1]).toBounds(radius * 2.2), { animate: true });
-  }, [map, center[0], center[1], radius]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, center[0], center[1], radius, refitKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
@@ -86,7 +88,7 @@ export function MapView(p: Props) {
     <MapContainer center={p.center} zoom={15} className={`map map-click-${p.clickMode}`} preferCanvas zoomControl={false}>
       {!p.hideZoom && <ZoomControl position="topright" />}
       <TileLayer key={p.basemap} {...BASEMAPS[p.basemap]} />
-      <FitArea center={p.center} radius={p.radius} />
+      <FitArea center={p.center} radius={p.radius} refitKey={p.refitKey} />
       <ResizeWatch />
       {/* halo + dashed stroke: readable on light maps and on satellite imagery */}
       <Circle key={`halo-${p.basemap}`} center={p.center} radius={p.radius} pathOptions={{ color: p.basemap === "satellite" ? "#000000" : "#ffffff", opacity: p.basemap === "satellite" ? 0.55 : 0.9, weight: 5, fill: false }} interactive={false} />

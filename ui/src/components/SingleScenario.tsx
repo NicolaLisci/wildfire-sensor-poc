@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, type Partial as Cfg, type SingleResponse } from "../api";
 import { smokeColor } from "../colors";
 import type { LatLon } from "../geo";
@@ -20,9 +21,10 @@ interface Props {
   onOverlay: (n: React.ReactNode) => void;
   onNodeStates: (s: NodeState[] | undefined) => void;
   onSelectNode: (i: number | null) => void;
+  playerTarget?: HTMLElement | null;
 }
 
-export function SingleScenario({ params: p, config, nodes, gateway, ignition, selectedNode, onParams, onOverlay, onNodeStates, onSelectNode }: Props) {
+export function SingleScenario({ params: p, config, nodes, gateway, ignition, selectedNode, onParams, onOverlay, onNodeStates, onSelectNode, playerTarget }: Props) {
   const FRAME = { lat0: p.centerLat, lon0: p.centerLon };
   const { t, n } = useI18n();
   const [sim, setSim] = useState<SingleResponse | null>(null);
@@ -84,8 +86,20 @@ export function SingleScenario({ params: p, config, nodes, gateway, ignition, se
   const alerted = sim ? sim.alerts.filter((a) => a.alert_t !== null && a.alert_t <= tNow) : [];
   const areaHa = sim?.fire_area_m2 ? sim.fire_area_m2[k] / 10000 : null;
 
+  const firstAlert = sim ? [...alerted].sort((x, y) => x.alert_t! - y.alert_t!)[0] : undefined;
+  const mini = sim && playerTarget ? createPortal(
+    <div className="mini-player">
+      <button className="secondary" onClick={() => { if (frame >= sim.frames.length - 1) setFrame(0); setPlaying(!playing); }}>{playing ? t("Pause") : t("Play")}</button>
+      <input type="range" min={0} max={sim.frames.length - 1} value={frame} onChange={(e) => { setPlaying(false); setFrame(Number(e.target.value)); }} aria-label={t("Time since ignition")} />
+      <output className="clock">{n(tNow / 60, 1)} min</output>
+      {firstAlert && <span className="alert-dot" title={t("Alert: sensor {i} at {m} min", { i: firstAlert.node + 1, m: n(firstAlert.alert_t! / 60, 1) })}>{firstAlert.node + 1}</span>}
+    </div>,
+    playerTarget,
+  ) : null;
+
   return (
     <div className="single">
+      {mini}
       <p className="hint">{t("Click the map to move the fire. Sensors come from the Monte Carlo tab; you can drag them here too.")}</p>
       <fieldset>
         <legend>{t("Wind for this fire")}</legend>

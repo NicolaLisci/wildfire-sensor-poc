@@ -279,4 +279,12 @@ export const IT: Record<string, string> = {
   "Previous part": "Parte precedente",
   "Next part": "Parte successiva",
   "More settings below": "Altri parametri sotto",
+  "Full-screen map": "Mappa a schermo intero",
+  "Exit full screen": "Esci dallo schermo intero",
+  "Parametric model V1, simulated under declared assumptions, not a prediction.": "Modello parametrico V1, simulato con assunzioni dichiarate: non è una previsione.",
+  "Waiting for a free slot…": "In attesa che si liberi il calcolo…",
+  "Scoring candidate positions on training fires: {d} of {n}": "Valutazione delle posizioni candidate sugli incendi di addestramento: {d} di {n}",
+  "Scoring candidate positions on validation fires: {d} of {n}": "Valutazione delle posizioni candidate sugli incendi di validazione: {d} di {n}",
+  "{n} sensors placed, {p} of validation fires detected in time": "{n} sensori posizionati, {p} degli incendi di validazione rilevati in tempo",
+  "Cancel": "Annulla",
 };

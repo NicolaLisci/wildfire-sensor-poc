@@ -105,6 +105,23 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   return r.json();
 }
 
+export interface JobProgress {
+  phase?: "training" | "validation" | "adding";
+  done?: number;
+  total?: number;
+  n?: number;
+  p_validation?: number;
+  nodes?: [number, number][];
+}
+
+export interface Job<T> {
+  id: string;
+  status: "queued" | "running" | "done" | "error" | "cancelled";
+  progress: JobProgress;
+  result: T | null;
+  error: string | null;
+}
+
 export interface Place {
   name: string;
   lat: number;
@@ -126,6 +143,13 @@ export const api = {
     post<{ rows: SensitivityRow[] }>("/api/sensitivity", { config, nodes, gateway, parameter, values, scenarios }),
   compare: (configs: { name: string; config: Partial; nodes: LatLon[]; gateway: LatLon }[], scenarios: number) =>
     post<{ rows: CompareRow[] }>("/api/compare", { configs, scenarios }),
+  startPlacementJob: (config: Partial, gateway?: LatLon) => post<{ job_id: string }>("/api/jobs/placement", { config, gateway }),
+  job: async <T,>(id: string): Promise<Job<T>> => {
+    const r = await fetch(`/api/jobs/${id}`);
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    return r.json();
+  },
+  cancelJob: (id: string) => fetch(`/api/jobs/${id}`, { method: "DELETE" }),
   risk: (config: Partial) => post<Grid & { values: (number | null)[][]; provenance: string }>("/api/layers/risk", { config }),
   radio: (config: Partial, gateway: LatLon) => post<Grid & { pdr: (number | null)[][]; provenance: string }>("/api/layers/radio", { config, gateway }),
 };

@@ -52,7 +52,8 @@ def placement(req: ConfigRequest):
         xy, trace = service.nodes_xy(cfg, None, req.gateway)
         return {"nodes": service.to_latlon(cfg, xy), "trace": trace}
 
-    return _call(go, heavy=True)
+    heavy = (req.config.get("placement") or {}).get("strategy") == "optimized"
+    return _call(go, heavy=heavy)
 
 
 @app.post("/api/jobs/placement")
