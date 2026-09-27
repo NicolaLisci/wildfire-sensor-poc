@@ -1,0 +1,120 @@
+import type { LatLon } from "./geo";
+
+export type Partial = Record<string, any>;
+
+export interface Metrics {
+  n_scenarios: number;
+  n_nodes: number;
+  p_detection: number;
+  p_within: Record<string, number>;
+  p_alert: number;
+  p_alert_within_target: number;
+  median_min: number | null;
+  p90_min: number | null;
+  mean_confidence: number | null;
+  target_minutes: number;
+  mean_pdr: number | null;
+  coverage_share: number;
+}
+
+export interface Cost {
+  hardware_per_node: number;
+  deployment_per_node: number;
+  gateway: number;
+  total: number;
+  per_km2: number | null;
+  per_protected_ha: number | null;
+  protected_km2: number;
+}
+
+export interface Grid {
+  xs: number[];
+  ys: number[];
+}
+
+export interface MCResults {
+  metrics: Metrics;
+  latency_hist: { edges_min: number[]; counts: number[]; undetected: number };
+  ignitions: { x: number[]; y: number[]; t_min: (number | null)[]; node: number[] };
+  heatmap: Grid & { p: (number | null)[][]; cell_m: number };
+  node_contribution: number[];
+  coverage_gaps: [number, number][];
+  pdr_per_node: number[];
+  cost: Cost;
+  risk_provenance: string;
+  nodes: { lat: number; lon: number }[];
+}
+
+export interface MCResponse {
+  run_id?: string;
+  results: MCResults;
+  notice: string;
+  trace?: { n: number; p_within_target: number; p_validation: number }[] | null;
+}
+
+export interface SingleResponse {
+  t: number[];
+  threshold: number;
+  frames: { t: number; conc: number[][] }[];
+  grid: Grid & { cell_m: number };
+  readings: { node: number; conc: number[]; pm25: number[] | null; voc: number[] | null; score: number[] }[];
+  alerts: { node: number; alert_t: number | null; confidence: number; pdr: number }[];
+  alert_time_s: number | null;
+  nodes: LatLon[];
+  fire_area_m2: number[] | null;
+}
+
+export interface SensitivityRow {
+  value: number;
+  p_within_target: number;
+  p_detection: number;
+  median_min: number | null;
+  p_alert: number;
+  n_nodes: number;
+  cost_total: number;
+}
+
+export interface CompareRow {
+  name: string;
+  run_id: string;
+  nodes: number;
+  cost_total: number;
+  cost_per_km2: number | null;
+  coverage_share: number;
+  p_detection: number;
+  p_within_target: number;
+  p_within: Record<string, number>;
+  median_min: number | null;
+  p90_min: number | null;
+  p_alert: number;
+  mean_pdr: number | null;
+}
+
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!r.ok) {
+    let detail = `${r.status} ${r.statusText}`;
+    try {
+      const j = await r.json();
+      detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch {
+      /* keep status text */
+    }
+    throw new Error(detail);
+  }
+  return r.json();
+}
+
+export const api = {
+  defaults: async () => (await fetch("/api/config/default")).json(),
+  placement: (config: Partial, gateway?: LatLon) => post<{ nodes: LatLon[]; trace: MCResponse["trace"] }>("/api/placement", { config, gateway }),
+  montecarlo: (config: Partial, nodes: LatLon[], gateway: LatLon) => post<MCResponse>("/api/simulate/montecarlo", { config, nodes, gateway }),
+  single: (config: Partial, nodes: LatLon[], gateway: LatLon, ignition: LatLon) =>
+    post<SingleResponse>("/api/simulate/single", { config, nodes, gateway, ignition, frame_every_s: 30, grid_cell_m: 25 }),
+  sensitivity: (config: Partial, nodes: LatLon[], gateway: LatLon, parameter: string, values: number[], scenarios: number) =>
+    post<{ rows: SensitivityRow[] }>("/api/sensitivity", { config, nodes, gateway, parameter, values, scenarios }),
+  compare: (configs: { name: string; config: Partial; nodes: LatLon[]; gateway: LatLon }[], scenarios: number) =>
+    post<{ rows: CompareRow[] }>("/api/compare", { configs, scenarios }),
+  risk: (config: Partial) => post<Grid & { values: (number | null)[][]; provenance: string }>("/api/layers/risk", { config }),
+  radio: (config: Partial, gateway: LatLon) => post<Grid & { pdr: (number | null)[][]; provenance: string }>("/api/layers/radio", { config, gateway }),
+};
