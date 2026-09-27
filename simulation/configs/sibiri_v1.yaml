@@ -518,9 +518,14 @@ placement:
       source: candidate lattice spacing
       note: ''
     batch_scenarios:
-      value: 500
+      value: 2000
       provenance: assumed
-      source: scenarios used to score candidates
+      source: training scenarios used to score candidates
+      note: ''
+    validation_scenarios:
+      value: 2000
+      provenance: assumed
+      source: independent scenarios used for the stopping rule
       note: ''
     max_nodes:
       value: 100

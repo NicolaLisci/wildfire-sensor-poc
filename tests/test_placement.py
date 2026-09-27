@@ -55,11 +55,12 @@ def test_greedy_reaches_target_on_toy_case():
     cfg = SimConfig.from_dict({
         "area": {"radius_m": 300.0},
         "weather": {"model": "monte_carlo"},
-        "placement": {"optimized": {"candidate_spacing_m": 100.0, "batch_scenarios": 150, "max_nodes": 12, "target_probability": 0.5}},
+        "placement": {"optimized": {"candidate_spacing_m": 100.0, "batch_scenarios": 150, "validation_scenarios": 150, "max_nodes": 12, "target_probability": 0.5}},
     })
     area = StudyArea(39.479912, 8.571033, 300.0)
     nodes, trace = optimize_greedy(cfg, area, None, np.zeros(2), np.random.default_rng(0))
     assert 1 <= len(nodes) <= 12
-    assert trace[-1]["p_within_target"] >= 0.5
+    # the stopping rule uses the independent validation batch, not the training batch
+    assert trace[-1]["p_validation"] >= 0.5
     ps = [t["p_within_target"] for t in trace]
     assert all(b >= a - 1e-12 for a, b in zip(ps, ps[1:]))  # greedy is monotone

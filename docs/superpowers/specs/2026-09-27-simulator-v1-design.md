@@ -253,11 +253,15 @@ and seed reproduce identical results (test-enforced).
 - `risk_based`: weighted sampling from the risk raster with a minimum
   distance (Poisson-disc style);
 - `manual`: list of lat/lon;
-- `optimized`: greedy on a candidate hex lattice; a fixed scenario batch
-  (default 500) is pre-sampled, the detection-time matrix candidate ×
-  scenario is computed once, and nodes are added one at a time maximising
-  `P(detection < target)` until the constraint `≥ target_probability` is
-  met or `max_nodes` is reached. Returns nodes and the objective trace.
+- `optimized`: greedy on a candidate hex lattice. A training batch
+  (default 2000) and an independent validation batch (default 2000) are
+  pre-sampled; their hit matrices candidate × scenario are computed once.
+  Nodes are added one at a time maximising `P(detection < target)` on the
+  training batch; the loop stops when the validation batch meets
+  `≥ target_probability` or `max_nodes` is reached. The validation stop
+  was added after a 500-scenario in-sample stop reached 0.90 in-sample but
+  only 0.75 on 10 000 fresh scenarios. Returns nodes and the trace (train
+  and validation P per step).
 
 Gateway: single, default at the study centre, draggable in the UI.
 

@@ -96,11 +96,13 @@ def place(strategy: str, n: int, area, rng: np.random.Generator, risk_layer=None
 def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator, progress=None):
     """Minimum number of nodes such that P(detection < target) >= target_probability.
 
-    Candidates sit on a hex lattice. A fixed batch of scenarios is sampled
-    once and the detection-time matrix (scenario x candidate) is computed
-    once; nodes are then added greedily, each time choosing the candidate
-    that most increases P(detection < target), until the constraint holds
-    or ``max_nodes`` is reached. Returns ``(nodes_xy, trace)``.
+    Candidates sit on a hex lattice. A training batch and an independent
+    validation batch of scenarios are sampled once and their detection-time
+    matrices (scenario x candidate) computed once. Nodes are added greedily,
+    each time choosing the candidate that most increases P(detection <
+    target) on the training batch; the loop stops when the VALIDATION batch
+    meets the constraint (guards against over-fitting the training batch) or
+    ``max_nodes`` is reached. Returns ``(nodes_xy, trace)``.
     """
     from simulation.core.detection import detection_matrix
     from simulation.core.factory import build_models
@@ -112,15 +114,22 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
     target_s = float(v["detection"]["target_minutes"]) * 60.0
     cand = hex_lattice(area.radius_m, float(o["candidate_spacing_m"]))
     models = build_models(v, area, risk_layer)
-    batch = make_scenarios(v, area, risk_layer, int(o["batch_scenarios"]), rng)
-    det = np.empty((batch.n, len(cand)))
-    step = 100
-    for j in range(0, len(cand), step):
-        det[:, j:j + step], _ = detection_matrix(v, models, batch, cand[j:j + step], rng)
-    hit = det <= target_s  # [scenarios, candidates]
+
+    def hits(n_scen):
+        batch = make_scenarios(v, area, risk_layer, n_scen, rng)
+        out = np.empty((batch.n, len(cand)), dtype=bool)
+        step = max(1, int(2_000_000 // max(batch.n * len(models.t), 1)))
+        for j in range(0, len(cand), step):
+            d, _ = detection_matrix(v, models, batch, cand[j:j + step], rng)
+            out[:, j:j + step] = d <= target_s
+        return out
+
+    hit = hits(int(o["batch_scenarios"]))  # [scenarios, candidates]
+    hit_val = hits(int(o["validation_scenarios"]))
+    covered_val = np.zeros(hit_val.shape[0], dtype=bool)
 
     chosen: list[int] = []
-    covered = np.zeros(batch.n, dtype=bool)
+    covered = np.zeros(hit.shape[0], dtype=bool)
     trace = []
     for _ in range(min(int(o["max_nodes"]), len(cand))):
         gain = (hit & ~covered[:, None]).sum(axis=0)
@@ -130,10 +139,11 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
             break
         chosen.append(j)
         covered |= hit[:, j]
-        p = float(covered.mean())
-        trace.append({"n": len(chosen), "p_within_target": p})
+        covered_val |= hit_val[:, j]
+        p, pv = float(covered.mean()), float(covered_val.mean())
+        trace.append({"n": len(chosen), "p_within_target": p, "p_validation": pv})
         if progress:
-            progress(len(chosen), p)
-        if meets(p, float(o["target_probability"])):
+            progress(len(chosen), pv)
+        if meets(pv, float(o["target_probability"])):
             break
     return cand[chosen], trace
