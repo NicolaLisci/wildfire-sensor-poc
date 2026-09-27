@@ -383,4 +383,7 @@ export const IT: Record<string, string> = {
   "assumed": "assunzione",
   "literature": "letteratura",
   "simulated": "simulato",
+  "Local climate": "Clima locale",
+  "Each fire takes a real hour from ERA5-Land {a}–{b} at {lat}°N {lon}°E ({d} km away): June–September, 10:00–20:00 UTC. Wind, temperature and humidity stay consistent.": "Ogni incendio usa un'ora reale di ERA5-Land {a}–{b} nel punto {lat}°N {lon}°E (a {d} km): giugno–settembre, 10:00–20:00 UTC. Vento, temperatura e umidità restano coerenti tra loro.",
+  "Direction uniform 0–360°, speed uniform 1–9 m/s (assumed).": "Direzione uniforme 0–360°, velocità uniforme 1–9 m/s (assunzione).",
 };

@@ -148,6 +148,8 @@ export interface Job<T> {
   error: string | null;
 }
 
+export interface Climatology { name: string; source_id: string; grid_lat: number; grid_lon: number; period: [string, string]; fetched: string; distance_km: number }
+
 export interface Place {
   name: string;
   lat: number;
@@ -176,6 +178,7 @@ export const api = {
     return r.json();
   },
   cancelJob: (id: string) => fetch(`/api/jobs/${id}`, { method: "DELETE" }),
+  climatology: async (lat: number, lon: number): Promise<Climatology | null> => (await (await fetch(`/api/climatology?lat=${lat}&lon=${lon}`)).json()).climatology,
   risk: (config: Partial) => post<Grid & { values: (number | null)[][]; provenance: string }>("/api/layers/risk", { config }),
   radio: (config: Partial, gateway: LatLon) => post<Grid & { pdr: (number | null)[][]; provenance: string }>("/api/layers/radio", { config, gateway }),
 };

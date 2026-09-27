@@ -1,6 +1,6 @@
 import type { Params, Placement } from "../params";
 import { compass, DEFAULT_PARAMS } from "../params";
-import type { JobProgress } from "../api";
+import type { Climatology, JobProgress } from "../api";
 import { ProgressButton } from "./ProgressButton";
 import { useI18n } from "../i18n.tsx";
 
@@ -14,6 +14,7 @@ interface Props {
   showScenarios?: boolean;
   maxScenarios?: number;
   optimizerEnabled?: boolean;
+  climatology?: Climatology | null;
   job?: { progress: JobProgress | null; started: number } | null;
   onCancelJob?: () => void;
 }
@@ -32,7 +33,7 @@ export function jobShare(p: JobProgress | null, target: number): number {
 
 const SENSITIVITY_KEYS = ["pmThreshold", "vocThreshold", "pmGain", "groundFraction"] as const;
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob }: Props) {
+export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null }: Props) {
   const { t, n, pct } = useI18n();
   const share = job ? jobShare(job.progress, p.targetProbability) : 0;
   const elapsed = job ? (Date.now() - job.started) / 1000 : 0;
@@ -98,10 +99,10 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
 
       <fieldset>
         <legend>{t("Wind")}</legend>
-        <div className="segmented" role="radiogroup">
-          {(["fixed", "random"] as const).map((m) => (
+        <div className={`segmented${climatology ? " three" : ""}`} role="radiogroup">
+          {((climatology ? ["fixed", "random", "era5"] : ["fixed", "random"]) as Params["windMode"][]).map((m) => (
             <button type="button" key={m} role="radio" aria-checked={p.windMode === m} className={p.windMode === m ? "on" : ""} onClick={() => onChange({ windMode: m })}>
-              {m === "fixed" ? t("Fixed") : t("Random each fire")}
+              {m === "fixed" ? t("Fixed") : m === "era5" ? t("Local climate") : t("Random each fire")}
             </button>
           ))}
         </div>
@@ -116,8 +117,10 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
               <input type="range" min={0} max={15} step={0.5} value={p.windSpeed} onChange={num("windSpeed")} />
             </label>
           </>
+        ) : p.windMode === "era5" && climatology ? (
+          <p className="hint">{t("Each fire takes a real hour from ERA5-Land {a}–{b} at {lat}°N {lon}°E ({d} km away): June–September, 10:00–20:00 UTC. Wind, temperature and humidity stay consistent.", { a: climatology.period[0].slice(0, 4), b: climatology.period[1].slice(0, 4), lat: n(climatology.grid_lat, 2), lon: n(climatology.grid_lon, 2), d: n(climatology.distance_km, 1) })}</p>
         ) : (
-          <p className="hint">{t("Direction uniform 0–360°, speed uniform 1–9 m/s (assumed; no ERA5 climatology yet).")}</p>
+          <p className="hint">{climatology ? t("Direction uniform 0–360°, speed uniform 1–9 m/s (assumed).") : t("Direction uniform 0–360°, speed uniform 1–9 m/s (assumed; no ERA5 climatology yet).")}</p>
         )}
       </fieldset>
 

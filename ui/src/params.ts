@@ -15,7 +15,7 @@ export interface Params {
   nodeType: NodeType;
   nodeCount: number;
   placement: Placement;
-  windMode: "fixed" | "random";
+  windMode: "fixed" | "random" | "era5";
   windDir: number;
   windSpeed: number;
   ignition: "uniform" | "risk_based";
@@ -56,7 +56,7 @@ export function toConfig(p: Params): Partial {
   return {
     area: { center_lat: p.centerLat, center_lon: p.centerLon, name: p.placeName, radius_m: p.radius },
     ignition: { model: p.ignition },
-    weather: { model: p.windMode === "fixed" ? "fixed" : "monte_carlo", wind_dir_deg: p.windDir, wind_speed_ms: p.windSpeed },
+    weather: { model: p.windMode === "fixed" ? "fixed" : p.windMode === "era5" ? "era5" : "monte_carlo", wind_dir_deg: p.windDir, wind_speed_ms: p.windSpeed },
     plume: { ground_fraction: p.groundFraction },
     sensors: { node_type: p.nodeType, pms: { pm_threshold_ug_m3: p.pmThreshold, gain: p.pmGain }, bme: { voc_threshold: p.vocThreshold } },
     detection: { target_minutes: p.target },

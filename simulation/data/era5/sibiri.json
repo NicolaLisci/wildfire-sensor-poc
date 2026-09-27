@@ -1,0 +1,25 @@
+{
+  "source_id": "ERA5-LAND-TS",
+  "dataset": "reanalysis-era5-land-timeseries",
+  "source": "Copernicus Climate Change Service (C3S), ERA5-Land hourly time series, via CDS API",
+  "licence": "Licence to use Copernicus Products",
+  "requested_point": [
+    39.479912,
+    8.571033
+  ],
+  "grid_lat": 39.50000000000113,
+  "grid_lon": 8.599999999999994,
+  "period": [
+    "2015-01-01",
+    "2024-12-31"
+  ],
+  "fetched": "2026-09-27",
+  "rows": 87672,
+  "variables": [
+    "u10",
+    "v10",
+    "t2m",
+    "d2m"
+  ],
+  "derived": "wind direction (from) and speed from u10/v10; RH from t2m and d2m with the Magnus formula (Alduchov & Eskridge 1996)"
+}

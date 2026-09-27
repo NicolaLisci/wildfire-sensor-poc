@@ -59,3 +59,13 @@ test("a study can be exported and imported back", async ({ page }) => {
   await expect(page.locator(".study .hint")).toContainText("Studio caricato");
   await expect(page.locator("label", { hasText: "Raggio di studio" }).locator("output")).toHaveText("1.500 m");
 });
+
+test("local ERA5 climate drives the wind for Sibiri", async ({ page }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "Clima locale" }).click();
+  await expect(page.locator(".params")).toContainText("ERA5-Land 2015–2024");
+  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
+  await page.locator(".results-chip").getByRole("button", { name: "Dettagli" }).click();
+  await expect(page.locator(".risks")).not.toContainText("climatologia locale");
+});

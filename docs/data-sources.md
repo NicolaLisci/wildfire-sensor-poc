@@ -172,6 +172,14 @@ else is `assumed` until measured.
 **Cache:** `simulation/data/osm_cache/` (git-ignored), one GeoJSON per rounded centre and radius, with fetch date inside.  
 **Use:** risk layer outside the bundled Sibiri file; downloaded on demand for radius + 500 m.
 
+### ERA5-LAND-TS — ERA5-Land hourly point time series
+**Publisher:** Copernicus Climate Change Service (C3S) / ECMWF, via the Climate Data Store API (dataset `reanalysis-era5-land-timeseries`). Licence: Licence to use Copernicus Products.  
+**Files:** `simulation/data/era5/<name>.csv.gz` (hourly wind direction/speed at 10 m, 2 m temperature, RH) and `<name>.json` (grid point, period, fetch date, derivations).  
+**Sibiri:** grid point 39.5 N 8.6 E (~3 km from the centre), 2015-01-01 to 2024-12-31, 87 672 hours, fetched 2026-09-27.  
+**Derived:** direction and speed from u10/v10; RH from t2m and d2m with the Magnus formula (Alduchov & Eskridge 1996).  
+**Use:** weather model `era5`: each simulated fire draws one real hour (June–September, 10–20 UTC by default).  
+**Caveat:** a reanalysis averaged over ~9 km cells; it smooths gusts and ridge-top exposure. Refresh or add places with `scripts/fetch_era5_climatology.py` (needs a CDS account and the licence accepted).
+
 ### OSM-NOMINATIM — OpenStreetMap place search
 **URL:** https://nominatim.openstreetmap.org/ (usage policy: identifying User-Agent, max 1 request/s, no bulk).  
 **Use:** the UI place search, proxied by `GET /api/geocode`.

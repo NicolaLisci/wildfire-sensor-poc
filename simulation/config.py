@@ -78,7 +78,9 @@ class Ignition(Section):
 
 
 class Weather(Section):
-    model: Param = P("fixed", "assumed", "fixed | monte_carlo")
+    model: Param = P("fixed", "assumed", "fixed | monte_carlo | era5 (local ERA5-Land climatology)")
+    era5_months: Param = P([6, 7, 8, 9], "assumed", "fire season months sampled from the ERA5 climatology")
+    era5_hours: Param = P(list(range(10, 21)), "assumed", "hours of day sampled (local ignitions are mostly daytime); UTC in ERA5")
     wind_dir_deg: Param = P(270.0, "assumed", "direction the wind blows FROM, meteorological")
     wind_speed_ms: Param = P(5.0, "assumed", "")
     temperature_c: Param = P(30.0, "assumed", "")

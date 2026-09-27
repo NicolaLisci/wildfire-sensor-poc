@@ -189,6 +189,11 @@ def geocode(q: str, lang: str = "en"):
         raise HTTPException(status_code=502, detail=f"place search unavailable: {e}") from e
 
 
+@app.get("/api/climatology")
+def climatology(lat: float, lon: float):
+    return {"climatology": service.climatology(lat, lon)}
+
+
 @app.get("/api/runs")
 def runs():
     return monte_carlo.list_runs(service.results_dir())

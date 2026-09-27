@@ -14,6 +14,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx>=0.27"]
+# offline data preparation (ERA5 climatology); not needed at runtime
+data = ["cdsapi>=0.7.7", "netCDF4>=1.7"]
 
 [build-system]
 requires = ["setuptools>=68"]

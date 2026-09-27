@@ -591,3 +591,6 @@ button.primary.progress-btn.secondary-look:not(.working) { background: transpare
 .file-btn { display: flex; align-items: center; justify-content: center; text-align: center; border-radius: var(--radius-m); cursor: pointer; font-weight: 700; padding: 10px 14px; color: var(--action); border: 1.5px solid var(--action); margin: 0; }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .file-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.segmented.three { grid-template-columns: 1fr 1fr 1fr; }
+.segmented.three button { font-size: 0.85rem; padding: 7px 4px; }

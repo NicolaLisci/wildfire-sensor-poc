@@ -48,6 +48,14 @@ class MonteCarloWeather:
 
 def build_weather(cfg_values: dict) -> WeatherModel:
     w = cfg_values["weather"]
+    if w["model"] == "era5":
+        from simulation.core.era5 import Era5Weather, find_climatology, load_table
+
+        a = cfg_values["area"]
+        meta = find_climatology(float(a["center_lat"]), float(a["center_lon"]))
+        if meta is None:
+            raise ValueError("no ERA5 climatology within 15 km of the study centre; prepare one with scripts/fetch_era5_climatology.py")
+        return Era5Weather(load_table(meta["table"]), w["era5_months"], w["era5_hours"])
     if w["model"] == "fixed":
         return FixedWeather(w["wind_dir_deg"], w["wind_speed_ms"], w["temperature_c"], w["rh_pct"])
     if w["model"] == "monte_carlo":

@@ -31,7 +31,7 @@ Backlog (not in this iteration, reason):
 
 | Priority | Blocker / reason |
 |---|---|
-| P9 ERA5 weather | needs a Copernicus CDS account and API key in Nicola's name; preprocessing pipeline |
+| P9 ERA5 weather | **done 2026-09-27** for Sibiri: `scripts/fetch_era5_climatology.py`, weather model `era5`, source ERA5-LAND-TS; other places need the script run locally (token stays on Nicola's machine) |
 | P10 terrain radio | needs a DEM (Copernicus GLO-30) pipeline and a second `RadioModel`; separate spec |
 | P11 multi-gateway, P12 full Pareto | after single-gateway decision support is used |
 | P13 calibration profiles | needs field measurements; config already supports `provenance: measured` |

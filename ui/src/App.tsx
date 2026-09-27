@@ -80,12 +80,19 @@ export function App() {
   const [wizard, setWizard] = useState(() => shouldShowWizard(store));
 
   const config = useMemo(() => toConfig(params), [params]);
+  useEffect(() => {
+    api.climatology(params.centerLat, params.centerLon).then((c) => {
+      setClimate(c);
+      if (!c) setParams((q) => (q.windMode === "era5" ? { ...q, windMode: "random" } : q));
+    }).catch(() => setClimate(null));
+  }, [params.centerLat, params.centerLon]);
   const phone = useMedia(PHONE);
   const [mapFull, setMapFull] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [overlayEl, setOverlayEl] = useState<HTMLDivElement | null>(null);
   const [job, setJob] = useState<{ id: string; progress: JobProgress | null; started: number } | null>(null);
   const [optimizerOn, setOptimizerOn] = useState(true);
+  const [climate, setClimate] = useState<Awaited<ReturnType<typeof api.climatology>>>(null);
   useEffect(() => { if (!phone) { setMapFull(false); setSheet(null); } }, [phone]);
   const touch = () => setStale(true);
   const changeParams = (p: Partial<Params>) => { setParams((q) => ({ ...q, ...p })); touch(); };
@@ -245,7 +252,7 @@ export function App() {
     </>
   );
   const windDial = (inline: boolean) => (
-    <WindDial inline={inline} dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode === "random"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
+    <WindDial inline={inline} dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode !== "fixed"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
   );
 
   return (
@@ -315,7 +322,7 @@ export function App() {
               showWind={tab === "mc" || tab === "single"}
               windDir={params.windDir}
               windSpeed={params.windSpeed}
-              windRandom={tab === "mc" && params.windMode === "random"}
+              windRandom={tab === "mc" && params.windMode !== "fixed"}
               layers={<div className="sheet-layers">{basemapSwitch}{tab === "mc" ? mcLayers : tab === "single" && singleOverlay ? smokeLegend : null}</div>}
               wind={windDial(true)}
             />
@@ -347,7 +354,7 @@ export function App() {
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} />
+              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} />
               <fieldset className="study">
                 <legend>{t("Study")}</legend>
                 <div className="study-buttons">

@@ -81,7 +81,32 @@ weather:
   model:
     value: fixed
     provenance: assumed
-    source: fixed | monte_carlo
+    source: fixed | monte_carlo | era5 (local ERA5-Land climatology)
+    note: ''
+  era5_months:
+    value:
+    - 6
+    - 7
+    - 8
+    - 9
+    provenance: assumed
+    source: fire season months sampled from the ERA5 climatology
+    note: ''
+  era5_hours:
+    value:
+    - 10
+    - 11
+    - 12
+    - 13
+    - 14
+    - 15
+    - 16
+    - 17
+    - 18
+    - 19
+    - 20
+    provenance: assumed
+    source: hours of day sampled (local ignitions are mostly daytime); UTC in ERA5
     note: ''
   wind_dir_deg:
     value: 270.0

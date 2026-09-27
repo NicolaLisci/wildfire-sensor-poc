@@ -36,11 +36,24 @@ class GuardError(ValueError):
 
 def make_config(partial: dict | None) -> SimConfig:
     cfg = SimConfig.from_dict(copy.deepcopy(partial or {}))
+    v = cfg.values()
     try:
-        check_latitude(cfg.values()["area"]["center_lat"])
+        check_latitude(v["area"]["center_lat"])
     except ValueError as e:
         raise GuardError(str(e)) from e
+    if v["weather"]["model"] == "era5":
+        from simulation.core.era5 import find_climatology
+
+        if find_climatology(float(v["area"]["center_lat"]), float(v["area"]["center_lon"])) is None:
+            raise GuardError("no local ERA5 climatology for this study area yet")
     return cfg
+
+
+def climatology(lat: float, lon: float) -> dict | None:
+    from simulation.core.era5 import find_climatology
+
+    m = find_climatology(lat, lon)
+    return None if m is None else {k: m[k] for k in ("name", "source_id", "grid_lat", "grid_lon", "period", "fetched", "distance_km") if k in m}
 
 
 def _nominatim(q: str, lang: str) -> list[dict]:
