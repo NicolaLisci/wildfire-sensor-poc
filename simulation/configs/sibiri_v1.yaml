@@ -235,6 +235,11 @@ sensors:
     provenance: assumed
     source: pms5003 | bme688 | fusion
     note: ''
+  cold_start:
+    value: false
+    provenance: assumed
+    source: nodes already running at ignition; true = power on at t=0 and apply warm-up
+    note: ''
   pms:
     gain:
       value: 1.0

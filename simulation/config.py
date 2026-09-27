@@ -149,6 +149,7 @@ class BME(Section):
 
 class Sensors(Section):
     node_type: Param = P("fusion", "assumed", "pms5003 | bme688 | fusion")
+    cold_start: Param = P(False, "assumed", "nodes already running at ignition; true = power on at t=0 and apply warm-up")
     pms: PMS = PMS()
     bme: BME = BME()
     fusion: Fusion = Fusion()
