@@ -81,6 +81,16 @@ def layer_radio(req: ConfigRequest):
     return _call(service.radio_grid, req.config, req.gateway)
 
 
+@app.get("/api/geocode")
+def geocode(q: str, lang: str = "en"):
+    try:
+        return service.geocode(q, lang)
+    except service.GuardError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except OSError as e:
+        raise HTTPException(status_code=502, detail=f"place search unavailable: {e}") from e
+
+
 @app.get("/api/runs")
 def runs():
     return monte_carlo.list_runs(service.RESULTS_DIR)

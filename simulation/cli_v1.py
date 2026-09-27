@@ -70,7 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     rng = np.random.default_rng(int(v["seed"]))
     need_risk = v["ignition"]["model"] == "risk_based" or v["placement"]["strategy"] == "risk_based"
     risk = build_risk_layer(area, v) if need_risk else None
-    gw = np.array(area.frame.to_xy(v["radio"]["gateway_lat"], v["radio"]["gateway_lon"]))
+    g = (v["radio"]["gateway_lat"], v["radio"]["gateway_lon"])
+    gw = np.zeros(2) if None in g else np.array(area.frame.to_xy(*g))
 
     out_extra = {}
     strategy = v["placement"]["strategy"]

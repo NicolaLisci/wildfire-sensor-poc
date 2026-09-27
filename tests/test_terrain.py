@@ -54,4 +54,4 @@ def test_load_osm_features_converts_to_local_metres(tmp_path):
 def test_build_risk_layer_falls_back_without_file(tmp_path):
     cfg = {"ignition": {"risk_weights": {"road": 1, "building": 1, "agri": 0.5, "background": 0.2}, "risk_scales": {"road": 150, "building": 150, "agri": 200}}, "area": {"risk_cell_m": 50}}
     layer = build_risk_layer(_area(), cfg, str(tmp_path), rng=np.random.default_rng(1))
-    assert layer.provenance == "assumed/synthetic"
+    assert layer.provenance.startswith("assumed/synthetic")

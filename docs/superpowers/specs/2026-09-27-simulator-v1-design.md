@@ -102,6 +102,26 @@ ui/                             React + Vite + TypeScript + Leaflet
   `RiskLayer` raster. DEM/slope/aspect/fuel are declared in the config
   schema as optional paths and ignored when absent.
 
+### 4.1 Any location (added 2026-09-27)
+
+The study centre is a config value (`area.center_lat`, `area.center_lon`,
+`area.name`), Sibiri is only the default. Requirements:
+
+- the UI finds a place by name through `GET /api/geocode?q=` (backend
+  proxy to OpenStreetMap Nominatim with an identifying User-Agent, at most
+  one request per second per the Nominatim usage policy) or takes the
+  current map centre;
+- the risk layer uses the bundled Sibiri file when the requested disc lies
+  inside its coverage, otherwise downloads OSM features from Overpass for
+  radius + 500 m and caches them in `simulation/data/osm_cache/`
+  (git-ignored) keyed by rounded centre and radius; on failure it falls
+  back to the synthetic layer and says why in `provenance`;
+- the gateway defaults to the study centre (`radio.gateway_lat/lon` null);
+- the local frame wraps longitude differences across the antimeridian and
+  rejects |latitude| > 80° (equirectangular error too large);
+- weather, fuel, emission and cost defaults stay Mediterranean
+  assumptions; the UI says so when the centre is not Sibiri.
+
 ## 5. Ignition model
 
 Interface: `IgnitionModel.sample(n, rng) -> (x[n], y[n])`.

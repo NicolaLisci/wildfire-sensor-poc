@@ -50,6 +50,7 @@ def _values(obj: Any) -> Any:
 
 
 class Area(Section):
+    name: Param = P("Sibiri, Sardinia", "measured", "project brief")
     center_lat: Param = P(39.479912, "measured", "project brief: Sibiri study centre")
     center_lon: Param = P(8.571033, "measured", "project brief: Sibiri study centre")
     radius_m: Param = P(1000.0, "assumed", "default study radius from the brief")
@@ -168,8 +169,8 @@ class Radio(Section):
     pl0_db: Param = P(40.0, "assumed", "path loss at d0 = 1 m at 868 MHz: free space 31 dB plus mismatch margin")
     d0_m: Param = P(1.0, "assumed", "reference distance")
     retries: Param = P(3, "assumed", "uplink attempts per alert")
-    gateway_lat: Param = P(39.479912, "assumed", "gateway at the study centre by default")
-    gateway_lon: Param = P(8.571033, "assumed", "gateway at the study centre by default")
+    gateway_lat: Param = P(None, "assumed", "null = gateway at the study centre")
+    gateway_lon: Param = P(None, "assumed", "null = gateway at the study centre")
 
 
 class Detection(Section):

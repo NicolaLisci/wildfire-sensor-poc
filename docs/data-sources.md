@@ -167,6 +167,15 @@ else is `assumed` until measured.
 ### SIM-ETSI-EN300220 — ETSI EN 300 220 (SRD 863–870 MHz)
 **Use:** 14 dBm e.r.p. transmit power limit in the EU868 band.
 
+### OSM-OVERPASS — OpenStreetMap features for any study area
+**Publisher:** OpenStreetMap contributors, via Overpass API. Licence ODbL 1.0.  
+**Cache:** `simulation/data/osm_cache/` (git-ignored), one GeoJSON per rounded centre and radius, with fetch date inside.  
+**Use:** risk layer outside the bundled Sibiri file; downloaded on demand for radius + 500 m.
+
+### OSM-NOMINATIM — OpenStreetMap place search
+**URL:** https://nominatim.openstreetmap.org/ (usage policy: identifying User-Agent, max 1 request/s, no bulk).  
+**Use:** the UI place search, proxied by `GET /api/geocode`.
+
 ### OSM-OVERPASS-SIBIRI — OpenStreetMap features around Sibiri
 **Publisher:** OpenStreetMap contributors, via Overpass API. Licence ODbL 1.0.  
 **File:** `simulation/data/sibiri/osm_features.geojson` (fetch date and OSM base timestamp inside the file).  

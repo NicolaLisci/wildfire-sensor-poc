@@ -10,6 +10,7 @@ from simulation.core.factory import build_models, study_area
 from simulation.core.monte_carlo import NOTICE, RESULTS_DIR, MonteCarloRunner, _jsonable, result_dict, save_run  # noqa: F401
 from simulation.core.single import run_single
 from simulation.core.terrain import build_risk_layer
+from simulation.geo import check_latitude
 from simulation.optimization.placement import optimize_greedy, place
 
 MAX_SCENARIOS = 100_000
@@ -21,7 +22,27 @@ class GuardError(ValueError):
 
 
 def make_config(partial: dict | None) -> SimConfig:
-    return SimConfig.from_dict(copy.deepcopy(partial or {}))
+    cfg = SimConfig.from_dict(copy.deepcopy(partial or {}))
+    try:
+        check_latitude(cfg.values()["area"]["center_lat"])
+    except ValueError as e:
+        raise GuardError(str(e)) from e
+    return cfg
+
+
+def _nominatim(q: str, lang: str) -> list[dict]:
+    from simulation.sources.nominatim import search
+
+    return search(q, lang)
+
+
+def geocode(q: str, lang: str = "en") -> list[dict]:
+    q = (q or "").strip()
+    if not q:
+        raise GuardError("empty search")
+    if len(q) > 200:
+        raise GuardError("search text too long")
+    return [{"name": r.get("display_name", ""), "lat": float(r["lat"]), "lon": float(r["lon"])} for r in _nominatim(q, lang)]
 
 
 def risk_layer_for(cfg: SimConfig):
@@ -39,7 +60,12 @@ def _needs_risk(v: dict) -> bool:
 def gateway_xy(cfg: SimConfig, gateway=None) -> np.ndarray:
     v = cfg.values()
     frame = study_area(v).frame
-    lat, lon = gateway if gateway else (v["radio"]["gateway_lat"], v["radio"]["gateway_lon"])
+    if gateway:
+        lat, lon = gateway
+    elif v["radio"]["gateway_lat"] is not None and v["radio"]["gateway_lon"] is not None:
+        lat, lon = v["radio"]["gateway_lat"], v["radio"]["gateway_lon"]
+    else:
+        return np.zeros(2)
     return np.array(frame.to_xy(lat, lon), dtype=float)
 
 

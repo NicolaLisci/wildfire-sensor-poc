@@ -134,19 +134,70 @@ def osm_provenance(path: str) -> dict:
 
 
 DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "sibiri")
+OSM_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "osm_cache")
+DOWNLOAD_MARGIN_M = 500.0
 
 
-def build_risk_layer(area: StudyArea, cfg_values: dict, data_dir: str = DEFAULT_DATA_DIR, rng: np.random.Generator | None = None) -> RiskLayer:
-    """OSM-based layer when ``osm_features.geojson`` exists, synthetic otherwise."""
+def _bundled_covers(path: str, area: StudyArea) -> bool:
+    """True when the bundled file's query disc contains the whole study disc."""
+    prov = osm_provenance(path)
+    c, r = prov.get("query_center"), prov.get("query_radius_m")
+    if not c or not r:
+        return False
+    x, y = area.frame.to_xy(c[0], c[1])
+    return float(np.hypot(x, y)) + area.radius_m <= float(r) + 1.0
+
+
+def _cache_path(area: StudyArea, radius: float) -> str:
+    return os.path.join(OSM_CACHE_DIR, f"{area.center_lat:.4f}_{area.center_lon:.4f}_{int(radius)}.geojson")
+
+
+def osm_geojson_for(area: StudyArea, fetch=None) -> tuple[str | None, str]:
+    """Path of a GeoJSON covering the area: bundled, cached or freshly downloaded.
+
+    Returns ``(path, "")`` or ``(None, reason)`` when nothing could be obtained.
+    """
+    bundled = os.path.join(DEFAULT_DATA_DIR, "osm_features.geojson")
+    if os.path.exists(bundled) and _bundled_covers(bundled, area):
+        return bundled, ""
+    radius = area.radius_m + DOWNLOAD_MARGIN_M
+    cached = _cache_path(area, radius)
+    if os.path.exists(cached):
+        return cached, ""
+    if fetch is None:
+        from simulation.sources.osm import fetch_features as fetch
+    try:
+        gj = fetch(area.center_lat, area.center_lon, radius)
+    except Exception as e:  # noqa: BLE001
+        return None, f"OSM download failed: {e}"
+    os.makedirs(OSM_CACHE_DIR, exist_ok=True)
+    with open(cached, "w", encoding="utf-8") as fh:
+        json.dump(gj, fh)
+    return cached, ""
+
+
+def build_risk_layer(area: StudyArea, cfg_values: dict, data_dir: str | None = None, rng: np.random.Generator | None = None, fetch=None) -> RiskLayer:
+    """Risk raster from OSM features (bundled, cached or downloaded), synthetic otherwise.
+
+    ``data_dir`` forces a directory holding ``osm_features.geojson`` (tests);
+    without it the location decides where the features come from.
+    """
     ign = cfg_values.get("ignition", {})
     weights = ign.get("risk_weights", {"road": 1.0, "building": 1.0, "agri": 0.5, "background": 0.2})
     scales = ign.get("risk_scales", {"road": 150.0, "building": 150.0, "agri": 200.0})
     cell = float(cfg_values.get("area", {}).get("risk_cell_m", 25.0))
-    path = os.path.join(data_dir, "osm_features.geojson")
-    if os.path.exists(path):
+    if data_dir is not None:
+        path = os.path.join(data_dir, "osm_features.geojson")
+        path, reason = (path, "") if os.path.exists(path) else (None, "no OSM file in data_dir")
+    else:
+        path, reason = osm_geojson_for(area, fetch)
+    if path:
         feats = load_osm_features(path, area.frame)
         if feats:
             layer = RiskLayer.from_features(area, feats, weights, scales, cell)
             layer.provenance = "OpenStreetMap features (" + str(osm_provenance(path).get("source_id", "OSM")) + ")"
             return layer
-    return RiskLayer.synthetic(area, rng or np.random.default_rng(0), cell, weights, scales)
+        reason = "no roads, buildings or farmland in OSM for this area"
+    layer = RiskLayer.synthetic(area, rng or np.random.default_rng(0), cell, weights, scales)
+    layer.provenance = f"assumed/synthetic ({reason})" if reason else "assumed/synthetic"
+    return layer

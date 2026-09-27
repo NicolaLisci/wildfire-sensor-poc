@@ -11,6 +11,12 @@ from dataclasses import dataclass
 import numpy as np
 
 M_PER_DEG_LAT = 111_320.0
+MAX_ABS_LAT = 80.0
+
+
+def check_latitude(lat: float) -> None:
+    if abs(float(lat)) > MAX_ABS_LAT:
+        raise ValueError(f"study centre latitude must be within ±{MAX_ABS_LAT:.0f}° (equirectangular frame)")
 
 
 @dataclass(frozen=True)
@@ -23,13 +29,14 @@ class LocalFrame:
         return M_PER_DEG_LAT * math.cos(math.radians(self.center_lat))
 
     def to_xy(self, lat, lon):
-        x = (np.asarray(lon, dtype=float) - self.center_lon) * self.m_per_deg_lon
+        dlon = (np.asarray(lon, dtype=float) - self.center_lon + 180.0) % 360.0 - 180.0  # wrap at the antimeridian
+        x = dlon * self.m_per_deg_lon
         y = (np.asarray(lat, dtype=float) - self.center_lat) * M_PER_DEG_LAT
         return _unwrap(x), _unwrap(y)
 
     def to_latlon(self, x, y):
         lat = self.center_lat + np.asarray(y, dtype=float) / M_PER_DEG_LAT
-        lon = self.center_lon + np.asarray(x, dtype=float) / self.m_per_deg_lon
+        lon = (self.center_lon + np.asarray(x, dtype=float) / self.m_per_deg_lon + 180.0) % 360.0 - 180.0
         return _unwrap(lat), _unwrap(lon)
 
 
