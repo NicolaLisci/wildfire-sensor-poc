@@ -13,15 +13,15 @@ jobs:
     name: Lint workflows (actionlint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) && ./actionlint -color
 
   python:
     name: Python tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
       - run: uv venv .venv && uv pip install -e ".[dev]"
       - run: .venv/bin/pytest -q
 
@@ -29,8 +29,8 @@ jobs:
     name: UI unit tests and build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -49,10 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [python, ui]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
       - run: uv venv .venv && uv pip install -e ".[dev]"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -73,12 +73,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: [python, ui]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: docker build -t wildfire-sim .
       - run: docker run -d --name sim -p 8000:8000 wildfire-sim
       - name: Health, UI and a small simulation
         run: |
-          for i in $(seq 1 30); do curl -fsS localhost:8000/api/health && break; sleep 2; done
+          for _ in $(seq 1 30); do curl -fsS localhost:8000/api/health && break; sleep 2; done
           curl -fsS localhost:8000/ | grep -q '<div id="root">'
           curl -fsS -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' \
             -d '{"config":{"monte_carlo":{"scenarios":200}}}' | python3 -c "import json,sys; m=json.load(sys.stdin)['results']['metrics']; assert m['n_scenarios']==200; print(m['p_detection'])"
