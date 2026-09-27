@@ -3,6 +3,7 @@ import { api, type Partial as Cfg, type SensitivityRow } from "../api";
 import type { LatLon } from "../geo";
 import type { Params } from "../params";
 import { LineChart } from "./LineChart";
+import { useI18n } from "../i18n.tsx";
 
 interface Knob {
   key: string;
@@ -24,6 +25,7 @@ const KNOBS: Knob[] = [
 ];
 
 export function Sensitivity({ params, config, nodes, gateway }: { params: Params; config: Cfg; nodes: LatLon[]; gateway: LatLon }) {
+  const { t, n, pct, eur, min } = useI18n();
   const [knob, setKnob] = useState<Knob>(KNOBS[0]);
   const [lo, setLo] = useState(KNOBS[0].min);
   const [hi, setHi] = useState(KNOBS[0].max);
@@ -57,48 +59,49 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
 
   return (
     <div className="sensitivity">
-      <p className="hint">Vary one assumption, keep everything else as set in the Monte Carlo tab, and see how detection within {params.target} min responds.</p>
+      <p className="hint">{t("Vary one assumption, keep everything else as set in the Monte Carlo tab, and see how detection within {m} min responds.", { m: params.target })}</p>
       <label>
-        <span>Parameter</span>
+        <span>{t("Parameter")}</span>
         <select value={knob.key} onChange={(e) => pick(e.target.value)}>
-          {KNOBS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+          {KNOBS.map((k) => <option key={k.key} value={k.key}>{t(k.label)}</option>)}
         </select>
       </label>
       <div className="row">
-        <label><span>From</span><input type="number" value={lo} step="any" onChange={(e) => setLo(Number(e.target.value))} /></label>
-        <label><span>To</span><input type="number" value={hi} step="any" onChange={(e) => setHi(Number(e.target.value))} /></label>
-        <label><span>Steps</span><input type="number" min={2} max={15} value={steps} onChange={(e) => setSteps(Number(e.target.value))} /></label>
+        <label><span>{t("From value")}</span><input type="number" value={lo} step="any" onChange={(e) => setLo(Number(e.target.value))} /></label>
+        <label><span>{t("To value")}</span><input type="number" value={hi} step="any" onChange={(e) => setHi(Number(e.target.value))} /></label>
+        <label><span>{t("Steps")}</span><input type="number" min={2} max={15} value={steps} onChange={(e) => setSteps(Number(e.target.value))} /></label>
       </div>
       <label>
-        <span>Scenarios per step</span>
+        <span>{t("Scenarios per step")}</span>
         <select value={scen} onChange={(e) => setScen(Number(e.target.value))}>
-          {[200, 1000, 5000].map((n) => <option key={n} value={n}>{n.toLocaleString("en")}</option>)}
+          {[200, 1000, 5000].map((v) => <option key={v} value={v}>{n(v)}</option>)}
         </select>
       </label>
-      <p className="hint">{knob.replacesNodes ? `Sensors are re-placed with the ${params.placement} strategy at each step.` : `Uses the ${nodes.length} sensors on the map.`}</p>
-      <button className="primary" onClick={go} disabled={busy || (!knob.replacesNodes && nodes.length === 0)}>{busy ? "Running sweep…" : "Run sweep"}</button>
+      <p className="hint">{knob.replacesNodes ? t("Sensors are re-placed with the current placement strategy at each step.") : t("Uses the {n} sensors on the map.", { n: nodes.length })}</p>
+      <button className="primary" onClick={go} disabled={busy || (!knob.replacesNodes && nodes.length === 0)}>{busy ? t("Running sweep…") : t("Run sweep")}</button>
       {error && <p className="error">{error}</p>}
       {rows && (
         <>
           <LineChart
-            title={`Detected within ${params.target} min vs ${knob.label.toLowerCase()}`}
+            title={t("Detected within {m} min vs {p}", { m: params.target, p: t(knob.label).toLowerCase() })}
             points={rows.map((r) => ({ x: r.value, y: r.p_within_target }))}
-            xLabel={knob.unit || knob.label}
-            yLabel="detected"
-            xFormat={(x) => (Math.abs(x) < 1 ? x.toFixed(3) : x.toFixed(x % 1 ? 1 : 0))}
+            xLabel={knob.unit || t(knob.label)}
+            yLabel={t("detected")}
+            yFormat={(y) => `${n(y * 100)}%`}
+            xFormat={(x) => n(x, Math.abs(x) < 1 ? 3 : x % 1 ? 1 : 0)}
             showDots
           />
           <table className="data">
-            <thead><tr><th>{knob.label}</th><th>≤ {params.target} min</th><th>Detected</th><th>Median</th><th>Sensors</th><th>Cost</th></tr></thead>
+            <thead><tr><th>{t(knob.label)}</th><th>≤ {params.target} min</th><th>{t("Detected")}</th><th>{t("Median")}</th><th>{t("Sensors")}</th><th>{t("Cost")}</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.value}>
-                  <td>{r.value}</td>
-                  <td>{(r.p_within_target * 100).toFixed(1)}%</td>
-                  <td>{(r.p_detection * 100).toFixed(1)}%</td>
-                  <td>{r.median_min === null ? "–" : `${r.median_min.toFixed(1)} min`}</td>
+                  <td>{n(r.value, Math.abs(r.value) < 1 ? 3 : r.value % 1 ? 2 : 0)}</td>
+                  <td>{pct(r.p_within_target)}</td>
+                  <td>{pct(r.p_detection)}</td>
+                  <td>{min(r.median_min)}</td>
                   <td>{r.n_nodes}</td>
-                  <td>€{Math.round(r.cost_total).toLocaleString("en")}</td>
+                  <td>{eur(r.cost_total)}</td>
                 </tr>
               ))}
             </tbody>

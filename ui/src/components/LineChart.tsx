@@ -86,7 +86,7 @@ export function LineChart({ points, xLabel, yLabel, xFormat = String, yFormat = 
       </svg>
       {hp && (
         <div className="tooltip" style={{ left: `${(sx(hp.x) / W) * 100}%` }}>
-          <strong>{yFormat(hp.y)}</strong> at {xFormat(hp.x)}
+          <strong>{yFormat(hp.y)}</strong> · {xFormat(hp.x)} {xLabel}
         </div>
       )}
     </figure>

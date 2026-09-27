@@ -1,16 +1,14 @@
 import type { MCResponse } from "../api";
 import { LineChart } from "./LineChart";
-
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${(v * 100).toFixed(1)}%`);
-const min = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v.toFixed(1)} min`);
-const eur = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `€${Math.round(v).toLocaleString("en")}`);
+import { useI18n } from "../i18n.tsx";
 
 export function ResultsPanel({ run, error }: { run: MCResponse | null; error: string | null }) {
-  if (error) return <section className="results empty"><p className="error">Simulation failed: {error}</p></section>;
+  const { t, n, pct, eur, min } = useI18n();
+  if (error) return <section className="results empty"><p className="error">{t("Simulation failed: {e}", { e: error })}</p></section>;
   if (!run) {
     return (
       <section className="results empty">
-        <p>Place sensors, set the wind, then run the simulation. Results appear here with a heatmap on the map.</p>
+        <p>{t("Place sensors, set the wind, then run the simulation. Results appear here with a heatmap on the map.")}</p>
       </section>
     );
   }
@@ -26,16 +24,16 @@ export function ResultsPanel({ run, error }: { run: MCResponse | null; error: st
     }),
   );
   const tiles: [string, string, string?][] = [
-    [`Detected within ${target} min`, pct(m.p_within[target]), "primary"],
-    ["Within 20 min", pct(m.p_within["20"])],
-    ["Within 30 min", pct(m.p_within["30"])],
-    ["Detected at all (60 min)", pct(m.p_detection)],
-    ["Median time to alert", min(m.median_min)],
-    ["90th percentile", min(m.p90_min)],
-    ["Alert reaches gateway", pct(m.p_alert)],
-    ["Sensors", String(m.n_nodes)],
-    ["Cost per km²", eur(r.cost.per_km2)],
-    ["Total cost", eur(r.cost.total)],
+    [t("Detected within {m} min", { m: target }), pct(m.p_within[target]), "primary"],
+    [t("Within {m} min", { m: 20 }), pct(m.p_within["20"])],
+    [t("Within {m} min", { m: 30 }), pct(m.p_within["30"])],
+    [t("Detected at all (60 min)"), pct(m.p_detection)],
+    [t("Median time to alert"), min(m.median_min)],
+    [t("90th percentile"), min(m.p90_min)],
+    [t("Alert reaches gateway"), pct(m.p_alert)],
+    [t("Sensors"), String(m.n_nodes)],
+    [t("Cost per km²"), eur(r.cost.per_km2)],
+    [t("Total cost"), eur(r.cost.total)],
   ];
   const top = r.node_contribution
     .map((c, i) => ({ i, c }))
@@ -54,26 +52,27 @@ export function ResultsPanel({ run, error }: { run: MCResponse | null; error: st
       </div>
       <div className="results-detail">
         <LineChart
-          title={`Share of ${m.n_scenarios.toLocaleString("en")} simulated fires detected, by time since ignition`}
+          title={t("Share of {n} simulated fires detected, by time since ignition", { n: n(m.n_scenarios) })}
           points={curve}
-          xLabel="minutes"
-          yLabel="detected"
+          xLabel={t("minutes")}
+          yLabel={t("detected")}
+          yFormat={(y) => `${n(y * 100)}%`}
           xFormat={(x) => `${x}`}
-          marker={{ x: m.target_minutes, label: `target ${target} min` }}
+          marker={{ x: m.target_minutes, label: t("target {m} min", { m: target }) }}
           step
         />
         <div className="side-notes">
-          <p><strong>{r.coverage_gaps.length}</strong> heatmap cells below 50% detection within {target} min (gaps layer).</p>
+          <p>{t("{n} heatmap cells below 50% detection within {m} min (gaps layer).", { n: r.coverage_gaps.length, m: target })}</p>
           {top.length > 0 && (
             <p>
-              First to detect most often:{" "}
-              {top.map((x, k) => <span key={x.i}>{k > 0 && ", "}sensor {x.i + 1} ({Math.round(x.c * 100)}%)</span>)}.
+              {t("First to detect most often:")}{" "}
+              {top.map((x, k) => <span key={x.i}>{k > 0 && ", "}{t("sensor {i}", { i: x.i + 1 })} ({Math.round(x.c * 100)}%)</span>)}.
             </p>
           )}
-          <p>Protected area {r.cost.protected_km2.toFixed(2)} km², {eur(r.cost.per_protected_ha)} per protected hectare.</p>
+          <p>{t("Protected area {a} km², {c} per protected hectare.", { a: n(r.cost.protected_km2, 2), c: eur(r.cost.per_protected_ha) })}</p>
           {run.run_id && (
             <p>
-              Saved as run <a href={`/api/runs/${run.run_id}`} target="_blank" rel="noreferrer" download={`${run.run_id}.json`}>{run.run_id}</a> with config, seed and model version.
+              {t("Saved as run")} <a href={`/api/runs/${run.run_id}`} target="_blank" rel="noreferrer" download={`${run.run_id}.json`}>{run.run_id}</a> {t("with config, seed and model version.")}
             </p>
           )}
         </div>

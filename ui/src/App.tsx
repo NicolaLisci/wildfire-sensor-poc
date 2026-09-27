@@ -9,15 +9,21 @@ import { ResultsPanel } from "./components/ResultsPanel";
 import { SingleScenario } from "./components/SingleScenario";
 import { Sensitivity } from "./components/Sensitivity";
 import { Compare } from "./components/Compare";
+import { Wizard } from "./components/Wizard";
+import { WindDial } from "./components/WindDial";
+import { dismissWizard, shouldShowWizard } from "./wizard";
 import { toLatLon, type LatLon } from "./geo";
 import { CENTER, DEFAULT_PARAMS, toConfig, type Params } from "./params";
+import { useI18n, type Lang } from "./i18n.tsx";
 
 type Tab = "mc" | "single" | "sensitivity" | "compare";
 type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean };
 const FRAME = { lat0: CENTER[0], lon0: CENTER[1] };
-const TABS: [Tab, string][] = [["mc", "Monte Carlo"], ["single", "Single fire"], ["sensitivity", "Sensitivity"], ["compare", "Compare"]];
+const TABS: Tab[] = ["mc", "single", "sensitivity", "compare"];
 
 export function App() {
+  const { t, lang, setLang } = useI18n();
+  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare") };
   const [tab, setTab] = useState<Tab>("mc");
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const [nodes, setNodes] = useState<LatLon[]>([]);
@@ -34,6 +40,8 @@ export function App() {
   const [singleOverlay, setSingleOverlay] = useState<React.ReactNode>(null);
   const [nodeStates, setNodeStates] = useState<("idle" | "rising" | "alert")[] | undefined>(undefined);
   const [selectedNode, setSelectedNode] = useState<number | null>(null);
+  const store = (() => { try { return window.localStorage; } catch { return null; } })();
+  const [wizard, setWizard] = useState(() => shouldShowWizard(store));
 
   const config = useMemo(() => toConfig(params), [params]);
 
@@ -98,16 +106,24 @@ export function App() {
     <div className="app">
       <header>
         <div className="brand">
-          <h1>Wildfire network simulator</h1>
-          <p>Sibiri, Sardinia · parametric model V1, simulated under declared assumptions, not a prediction</p>
+          <h1>{t("Wildfire network simulator")}</h1>
+          <p>{t("Sibiri, Sardinia. Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>
         </div>
         <nav className="tabs" role="tablist">
-          {TABS.map(([k, l]) => (
+          {TABS.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setNodeStates(undefined); setSingleOverlay(null); }}>
-              {l}
+              {TAB_LABEL[k]}
             </button>
           ))}
         </nav>
+        <div className="header-tools">
+        <button className="guide" onClick={() => setWizard(true)} aria-label={t("Open the guide")}>{t("Guide")}</button>
+        <div className="lang" role="group" aria-label={t("Language")}>
+          {(["it", "en"] as Lang[]).map((l) => (
+            <button key={l} className={lang === l ? "on" : ""} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+        </div>
       </header>
 
       <main>
@@ -132,28 +148,36 @@ export function App() {
             {tab === "mc" && layers.heatmap && hm && <GridOverlay frame={FRAME} xs={hm.xs} ys={hm.ys} values={hm.p} color={detectionColor} opacity={0.85} />}
             {tab === "mc" && layers.gaps && run?.results.coverage_gaps.map(([x, y], i) => {
               const ll = toLatLon(FRAME, x, y);
-              return <CircleMarker key={i} center={ll} radius={4} pathOptions={{ color: "#C4321F", weight: 1.5, fill: false }}><Tooltip>Coverage gap: below 50% detection within target</Tooltip></CircleMarker>;
+              return <CircleMarker key={i} center={ll} radius={4} pathOptions={{ color: "#C4321F", weight: 1.5, fill: false }}><Tooltip>{t("Coverage gap: below 50% detection within target")}</Tooltip></CircleMarker>;
             })}
             {tab === "single" && singleOverlay}
           </MapView>
+          {(tab === "mc" || tab === "single") && (
+            <WindDial
+              dirFrom={params.windDir}
+              speed={params.windSpeed}
+              random={tab === "mc" && params.windMode === "random"}
+              onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })}
+            />
+          )}
           {tab === "mc" && (
             <div className="map-legend">
               <fieldset className="layer-toggles">
-                <legend>Map layers</legend>
-                {([["heatmap", "Detection heatmap"], ["gaps", "Coverage gaps"], ["ignitions", "Simulated ignitions"], ["risk", "Ignition risk (OSM)"], ["radio", "Weak radio coverage"]] as [keyof Layers, string][]).map(([k, l]) => (
+                <legend>{t("Map layers")}</legend>
+                {([["heatmap", t("Detection heatmap")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
                   <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
                 ))}
               </fieldset>
               {layers.heatmap && hm && (
                 <div className="ramp">
-                  <span>P(detected within {params.target} min) by ignition cell</span>
+                  <span>{t("P(detected within {m} min) by ignition cell", { m: params.target })}</span>
                   <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${detectionRamp(6).map(rgba).join(",")})` }} />
                   <div className="ramp-ticks"><span>0%</span><span>50%</span><span>100%</span></div>
                 </div>
               )}
-              {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> detected within target <i className="dot-key red" /> missed</p>}
-              {layers.risk && risk && <p className="legend-note">Risk source: {risk.provenance}</p>}
-              {layers.radio && radio && <p className="legend-note">Blue shading = lower delivery probability to the gateway</p>}
+              {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
+              {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
+              {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
             </div>
           )}
         </div>
@@ -164,7 +188,7 @@ export function App() {
               <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} />
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
-                  Optimizer: {trace[trace.length - 1].n} sensors reach {(trace[trace.length - 1].p_validation * 100).toFixed(1)}% within {params.target} min on validation fires.
+                  {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}
                 </p>
               )}
             </>
@@ -190,11 +214,12 @@ export function App() {
 
       {tab === "mc" && (
         <footer>
-          {stale && run && <p className="stale">Inputs changed since this run. Run again to update the numbers.</p>}
+          {stale && run && <p className="stale">{t("Inputs changed since this run. Run again to update the numbers.")}</p>}
           <ResultsPanel run={run} error={error} />
         </footer>
       )}
       {tab !== "mc" && error && <footer><p className="error">{error}</p></footer>}
+      {wizard && <Wizard onClose={(forever) => { dismissWizard(store, forever); setWizard(false); }} />}
     </div>
   );
 }

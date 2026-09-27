@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type CompareRow, type Partial as Cfg } from "../api";
 import type { LatLon } from "../geo";
 import type { Params } from "../params";
+import { useI18n } from "../i18n.tsx";
 
 interface Saved {
   name: string;
@@ -11,9 +12,10 @@ interface Saved {
   gateway: LatLon;
 }
 
-const PLACEMENT_LABEL: Record<string, string> = { hex: "hex", square: "square", random: "random", risk_based: "near roads", optimized: "optimized" };
+const PLACEMENT_LABEL: Record<string, string> = { hex: "Hexagonal grid", square: "Square grid", random: "Random", risk_based: "Near roads and buildings", optimized: "Optimized (greedy)" };
 
 export function Compare({ params, config, nodes, gateway }: { params: Params; config: Cfg; nodes: LatLon[]; gateway: LatLon }) {
+  const { t, n, pct, eur, min } = useI18n();
   const [saved, setSaved] = useState<Saved[]>([]);
   const [rows, setRows] = useState<CompareRow[] | null>(null);
   const [scen, setScen] = useState(2000);
@@ -21,8 +23,9 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
   const [error, setError] = useState<string | null>(null);
 
   const add = () => {
-    const name = `Configuration ${String.fromCharCode(65 + saved.length)}`;
-    const summary = `${nodes.length} sensors, ${PLACEMENT_LABEL[params.placement]}, ${params.nodeType}, PM ${params.pmThreshold} µg/m³, wind ${params.windMode === "fixed" ? `${params.windSpeed} m/s from ${params.windDir}°` : "random"}`;
+    const name = t("Configuration {l}", { l: String.fromCharCode(65 + saved.length) });
+    const wind = params.windMode === "fixed" ? t("wind {s} m/s from {d}°", { s: n(params.windSpeed, 1), d: params.windDir }) : t("random wind");
+    const summary = `${t("{n} sensors", { n: nodes.length })}, ${t(PLACEMENT_LABEL[params.placement]).toLowerCase()}, ${params.nodeType}, PM ${params.pmThreshold} µg/m³, ${wind}`;
     setSaved((s) => [...s, { name, summary, config: structuredClone(config), nodes: [...nodes], gateway }]);
     setRows(null);
   };
@@ -48,23 +51,23 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
 
   return (
     <div className="compare">
-      <p className="hint">Set up a network in the Monte Carlo tab, add it here, change it, add it again. Each configuration keeps its own sensors.</p>
-      <button className="secondary" onClick={add} disabled={nodes.length === 0}>Add current configuration</button>
+      <p className="hint">{t("Set up a network in the Monte Carlo tab, add it here, change it, add it again. Each configuration keeps its own sensors.")}</p>
+      <button className="secondary" onClick={add} disabled={nodes.length === 0}>{t("Add current configuration")}</button>
       <ul className="saved">
         {saved.map((s, i) => (
           <li key={s.name}>
             <strong>{s.name}</strong> {s.summary}
-            <button className="link" onClick={() => { setSaved((x) => x.filter((_, k) => k !== i)); setRows(null); }} aria-label={`Remove ${s.name}`}>Remove</button>
+            <button className="link" onClick={() => { setSaved((x) => x.filter((_, k) => k !== i)); setRows(null); }} aria-label={t("Remove {name}", { name: s.name })}>{t("Remove")}</button>
           </li>
         ))}
       </ul>
       <label>
-        <span>Scenarios per configuration</span>
+        <span>{t("Scenarios per configuration")}</span>
         <select value={scen} onChange={(e) => setScen(Number(e.target.value))}>
-          {[500, 2000, 10000].map((n) => <option key={n} value={n}>{n.toLocaleString("en")}</option>)}
+          {[500, 2000, 10000].map((v) => <option key={v} value={v}>{n(v)}</option>)}
         </select>
       </label>
-      <button className="primary" onClick={go} disabled={busy || saved.length < 2}>{busy ? "Comparing…" : `Compare ${saved.length} configurations`}</button>
+      <button className="primary" onClick={go} disabled={busy || saved.length < 2}>{busy ? t("Comparing…") : t("Compare {n} configurations", { n: saved.length })}</button>
       {error && <p className="error">{error}</p>}
       {rows && (
         <table className="data compare-table">
@@ -73,16 +76,16 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
           </thead>
           <tbody>
             {([
-              ["Sensors", "nodes", (r: CompareRow) => String(r.nodes), true],
-              ["Total cost", "cost_total", (r: CompareRow) => `€${Math.round(r.cost_total).toLocaleString("en")}`, true],
-              ["Cost per km²", "cost_per_km2", (r: CompareRow) => (r.cost_per_km2 === null ? "–" : `€${Math.round(r.cost_per_km2).toLocaleString("en")}`), true],
-              ["Area covered", "coverage_share", (r: CompareRow) => `${(r.coverage_share * 100).toFixed(0)}%`, false],
-              ["Detected at all", "p_detection", (r: CompareRow) => `${(r.p_detection * 100).toFixed(1)}%`, false],
-              [`Within ${params.target} min`, "p_within_target", (r: CompareRow) => `${(r.p_within_target * 100).toFixed(1)}%`, false],
-              ["Median time", "median_min", (r: CompareRow) => (r.median_min === null ? "–" : `${r.median_min.toFixed(1)} min`), true],
-              ["90th percentile", "p90_min", (r: CompareRow) => (r.p90_min === null ? "–" : `${r.p90_min.toFixed(1)} min`), true],
-              ["Alert reaches gateway", "p_alert", (r: CompareRow) => `${(r.p_alert * 100).toFixed(1)}%`, false],
-              ["Mean radio delivery", "mean_pdr", (r: CompareRow) => (r.mean_pdr === null ? "–" : `${(r.mean_pdr * 100).toFixed(1)}%`), false],
+              [t("Sensors"), "nodes", (r: CompareRow) => String(r.nodes), true],
+              [t("Total cost"), "cost_total", (r: CompareRow) => eur(r.cost_total), true],
+              [t("Cost per km²"), "cost_per_km2", (r: CompareRow) => eur(r.cost_per_km2), true],
+              [t("Area covered"), "coverage_share", (r: CompareRow) => pct(r.coverage_share, 0), false],
+              [t("Detected at all"), "p_detection", (r: CompareRow) => pct(r.p_detection), false],
+              [t("Within {m} min", { m: params.target }), "p_within_target", (r: CompareRow) => pct(r.p_within_target), false],
+              [t("Median time"), "median_min", (r: CompareRow) => min(r.median_min), true],
+              [t("90th percentile"), "p90_min", (r: CompareRow) => min(r.p90_min), true],
+              [t("Alert reaches gateway"), "p_alert", (r: CompareRow) => pct(r.p_alert), false],
+              [t("Mean radio delivery"), "mean_pdr", (r: CompareRow) => pct(r.mean_pdr), false],
             ] as [string, keyof CompareRow, (r: CompareRow) => string, boolean][]).map(([label, key, fmt, low]) => {
               const b = best(key, low);
               return (
@@ -95,7 +98,7 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
           </tbody>
         </table>
       )}
-      {rows && <p className="hint">Bold marks the better value in each row. Every configuration is saved as its own run.</p>}
+      {rows && <p className="hint">{t("Bold marks the better value in each row. Every configuration is saved as its own run.")}</p>}
     </div>
   );
 }
