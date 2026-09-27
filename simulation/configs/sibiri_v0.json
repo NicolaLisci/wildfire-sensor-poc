@@ -1,0 +1,17 @@
+{
+  "center_lat": 39.479912,
+  "center_lon": 8.571033,
+  "radius_m": 1000,
+  "scenarios": 10000,
+  "sensor_count": 25,
+  "placement": "hex",
+  "seed": 42,
+  "detection_threshold": 0.35,
+  "base_detection_radius_m": 100,
+  "downwind_gain": 2.2,
+  "crosswind_sigma_deg": 28,
+  "response_tau_min": 4,
+  "wind_speed_min_ms": 1,
+  "wind_speed_max_ms": 9,
+  "max_detection_min": 60
+}
