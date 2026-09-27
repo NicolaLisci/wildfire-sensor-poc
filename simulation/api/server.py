@@ -68,6 +68,41 @@ def job_placement(req: ConfigRequest):
     return {"job_id": job.id, "status": job.status}
 
 
+def _submit(kind: str, validate, run):
+    def go():
+        validate()
+        return MANAGER.submit(kind, run)
+
+    job = _call(go)
+    return {"job_id": job.id, "status": job.status}
+
+
+@app.post("/api/jobs/montecarlo")
+def job_montecarlo(req: ConfigRequest):
+    return _submit("montecarlo", lambda: service.check_request(req.config),
+                   lambda progress: service.montecarlo(req.config, req.nodes, req.gateway, req.label, progress=progress))
+
+
+@app.post("/api/jobs/sensitivity")
+def job_sensitivity(req: SensitivityRequest):
+    def validate():
+        service.check_request(req.config, req.scenarios)
+        if not req.values or len(req.values) > 25:
+            raise service.GuardError("between 1 and 25 values")
+
+    return _submit("sensitivity", validate,
+                   lambda progress: service.sensitivity(req.config, req.parameter, req.values, req.nodes, req.gateway, req.scenarios, progress=progress))
+
+
+@app.post("/api/jobs/compare")
+def job_compare(req: CompareRequest):
+    def validate():
+        for c in req.configs:
+            service.check_request(c.config, req.scenarios)
+
+    return _submit("compare", validate, lambda progress: service.compare([c.model_dump() for c in req.configs], req.scenarios, progress=progress))
+
+
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str):
     job = MANAGER.get(job_id)

@@ -118,14 +118,15 @@ def _check(cfg: SimConfig, n: int | None = None):
     build_models(cfg.values(), study_area(cfg.values()))  # raises NotImplementedError for stub adapters
 
 
-def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None) -> dict:
+def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None, progress=None) -> dict:
     cfg = make_config(partial)
     _check(cfg, n_scenarios)
     v = cfg.values()
     gw = gateway_xy(cfg, gateway)
     xy, trace = nodes_xy(cfg, nodes, gateway)
     risk = risk_layer_for(cfg) if v["ignition"]["model"] == "risk_based" else None
-    result = MonteCarloRunner(cfg, xy, gw, risk).run(n_scenarios=n_scenarios)
+    cb = (lambda done, n: progress({"phase": "montecarlo", "done": done, "total": n})) if progress else None
+    result = MonteCarloRunner(cfg, xy, gw, risk).run(progress=cb, n_scenarios=n_scenarios)
     out = {"results": result_dict(result, cfg, xy, gw), "notice": NOTICE, "trace": trace}
     if save:
         out["run_id"] = save_run(result, cfg, xy, gw, out_dir=results_dir(), label=label)
@@ -153,12 +154,19 @@ def _set_dotted(d: dict, dotted: str, value) -> dict:
     return d
 
 
-def sensitivity(partial, parameter: str, values: list, nodes=None, gateway=None, scenarios=1000) -> dict:
+def _stepped(progress, i: int, steps: int, per: int):
+    """Progress of step i of a multi-run job, as scenarios done over the total."""
+    if not progress:
+        return None
+    return lambda p: progress({"phase": p.get("phase"), "step": i + 1, "steps": steps, "done": i * per + p.get("done", 0), "total": steps * per})
+
+
+def sensitivity(partial, parameter: str, values: list, nodes=None, gateway=None, scenarios=1000, progress=None) -> dict:
     rows = []
     replace_nodes = parameter.startswith("placement.")
-    for val in values:
+    for i, val in enumerate(values):
         p = _set_dotted(partial or {}, parameter, val)
-        res = montecarlo(p, None if replace_nodes else nodes, gateway, save=False, n_scenarios=int(scenarios))["results"]
+        res = montecarlo(p, None if replace_nodes else nodes, gateway, save=False, n_scenarios=int(scenarios), progress=_stepped(progress, i, len(values), int(scenarios)))["results"]
         m = res["metrics"]
         rows.append({
             "value": val,
@@ -172,10 +180,10 @@ def sensitivity(partial, parameter: str, values: list, nodes=None, gateway=None,
     return {"parameter": parameter, "rows": rows, "notice": NOTICE}
 
 
-def compare(configs: list, scenarios=2000) -> dict:
+def compare(configs: list, scenarios=2000, progress=None) -> dict:
     rows = []
-    for c in configs:
-        res = montecarlo(c["config"], c.get("nodes"), c.get("gateway"), label=f"compare:{c['name']}", save=True, n_scenarios=int(scenarios))
+    for i, c in enumerate(configs):
+        res = montecarlo(c["config"], c.get("nodes"), c.get("gateway"), label=f"compare:{c['name']}", save=True, n_scenarios=int(scenarios), progress=_stepped(progress, i, len(configs), int(scenarios)))
         m, cost = res["results"]["metrics"], res["results"]["cost"]
         rows.append({
             "name": c["name"],
@@ -227,3 +235,8 @@ def placement_job(partial, gateway=None):
         return {"nodes": to_latlon(cfg, xy), "trace": trace}
 
     return run
+
+
+def check_request(partial, n_scenarios=None) -> None:
+    """Validate a job request before it is queued (422/400/501 early)."""
+    _check(make_config(partial), n_scenarios)

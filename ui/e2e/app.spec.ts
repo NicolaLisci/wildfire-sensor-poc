@@ -100,3 +100,13 @@ test.describe("sensor node page", () => {
     await expect(page.getByRole("dialog", { name: "Bosch BME688" })).toBeVisible();
   });
 });
+
+test("a long Monte Carlo run shows its progress as a percentage", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await page.getByLabel("Scenari").selectOption("100000");
+  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await expect(page.locator(".panel-actions button")).toHaveText(/Simulazione in corso… \d+%/);
+  await expect(page.locator(".results-chip.running")).toContainText("%");
+  await expect(page.locator(".results-chip")).toContainText("rilevati entro 10 min", { timeout: 110_000 });
+});

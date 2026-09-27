@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type Partial as Cfg, type SensitivityRow } from "../api";
+import { runJob, type Partial as Cfg, type SensitivityRow } from "../api";
+import { ProgressButton } from "./ProgressButton";
 import type { LatLon } from "../geo";
 import type { Params } from "../params";
 import { LineChart } from "./LineChart";
@@ -35,6 +36,7 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
   const [rows, setRows] = useState<SensitivityRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [share, setShare] = useState<number | null>(null);
 
   const pick = (k: string) => {
     const kn = KNOBS.find((x) => x.key === k)!;
@@ -54,12 +56,14 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
     setError(null);
     const vals = Array.from({ length: k }, (_, i) => a + ((b - a) * i) / (k - 1)).map((v) => (knob.key === "placement.node_count" ? Math.round(v) : +v.toPrecision(4)));
     try {
-      const r = await api.sensitivity(config, nodes, gateway, knob.key, vals, scen);
-      setRows(r.rows);
+      setShare(0);
+      const job = runJob<{ rows: SensitivityRow[] }>("/api/jobs/sensitivity", { config, nodes, gateway, parameter: knob.key, values: vals, scenarios: scen }, (s) => setShare(s));
+      setRows((await job.promise).rows);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setShare(null);
     }
   };
 
@@ -84,7 +88,7 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
         </select>
       </label>
       <p className="hint">{knob.replacesNodes ? t("Sensors are re-placed with the current placement strategy at each step.") : t("Uses the {n} sensors on the map.", { n: nodes.length })}</p>
-      <button className="primary" onClick={go} disabled={busy || (!knob.replacesNodes && nodes.length === 0)}>{busy ? t("Running sweep…") : t("Run sweep")}</button>
+      <ProgressButton onClick={go} share={share} busy={busy} disabled={busy || (!knob.replacesNodes && nodes.length === 0)}>{busy ? `${t("Running sweep…")} ${Math.round((share ?? 0) * 100)}%` : t("Run sweep")}</ProgressButton>
       {error && <p className="error">{error}</p>}
       {rows && (
         <>

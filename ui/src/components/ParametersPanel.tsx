@@ -1,6 +1,7 @@
 import type { Params, Placement } from "../params";
 import { compass, DEFAULT_PARAMS } from "../params";
 import type { JobProgress } from "../api";
+import { ProgressButton } from "./ProgressButton";
 import { useI18n } from "../i18n.tsx";
 
 interface Props {
@@ -170,11 +171,12 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
   );
 }
 
-export function RunButton({ busy, nodeCount, label }: { busy: string | null; nodeCount: number; label?: string }) {
+export function RunButton({ busy, nodeCount, label, share = null }: { busy: string | null; nodeCount: number; label?: string; share?: number | null }) {
   const { t } = useI18n();
+  const running = busy === "run";
   return (
-    <button type="submit" form="params-form" className="primary" disabled={!!busy || nodeCount === 0}>
-      {busy === "run" ? t("Running…") : label ?? t("Run simulation")}
-    </button>
+    <ProgressButton type="submit" form="params-form" share={share} busy={running} disabled={!!busy || nodeCount === 0}>
+      {running ? `${t("Running…")}${share !== null ? ` ${Math.round(share * 100)}%` : ""}` : label ?? t("Run simulation")}
+    </ProgressButton>
   );
 }

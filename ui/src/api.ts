@@ -106,7 +106,9 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 }
 
 export interface JobProgress {
-  phase?: "training" | "validation" | "adding";
+  phase?: "training" | "validation" | "adding" | "montecarlo";
+  step?: number;
+  steps?: number;
   done?: number;
   total?: number;
   n?: number;
@@ -153,3 +155,23 @@ export const api = {
   risk: (config: Partial) => post<Grid & { values: (number | null)[][]; provenance: string }>("/api/layers/risk", { config }),
   radio: (config: Partial, gateway: LatLon) => post<Grid & { pdr: (number | null)[][]; provenance: string }>("/api/layers/radio", { config, gateway }),
 };
+
+/** Start a background job and follow it; resolves with the job result. */
+export function runJob<T>(path: string, body: unknown, onProgress: (share: number, p: JobProgress) => void): { promise: Promise<T>; cancel: () => void } {
+  let id: string | null = null;
+  let cancelled = false;
+  const promise = (async () => {
+    const r = await post<{ job_id: string }>(path, body);
+    id = r.job_id;
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 350));
+      const j = await api.job<T>(id);
+      const p = j.progress ?? {};
+      if (p.total) onProgress(Math.min(1, (p.done ?? 0) / p.total), p);
+      if (j.status === "done") { onProgress(1, p); return j.result as T; }
+      if (j.status === "error") throw new Error(j.error ?? "job failed");
+      if (j.status === "cancelled" || cancelled) throw new Error("cancelled");
+    }
+  })();
+  return { promise, cancel: () => { cancelled = true; if (id) api.cancelJob(id); } };
+}

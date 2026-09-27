@@ -4,9 +4,17 @@ import { useI18n } from "../i18n.tsx";
 import { LineChart } from "./LineChart";
 
 /** Small card on the map: the headline number and a way to open the details. */
-export function ResultsSummary({ run, error, running, stale, onOpen }: { run: MCResponse | null; error: string | null; running: boolean; stale: boolean; onOpen: () => void }) {
+export function ResultsSummary({ run, error, running, share = null, stale, onOpen }: { run: MCResponse | null; error: string | null; running: boolean; share?: number | null; stale: boolean; onOpen: () => void }) {
   const { t, pct, min } = useI18n();
-  if (running) return <div className="results-chip" role="status"><span className="chip-main">{t("Running…")}</span></div>;
+  if (running) {
+    const v = share === null ? null : Math.round(share * 100);
+    return (
+      <div className="results-chip running" role="status" aria-live="polite">
+        <span className="chip-main">{t("Running…")} {v !== null && <strong>{v}%</strong>}</span>
+        <span className="chip-bar" aria-hidden="true"><span style={{ width: `${v ?? 0}%` }} /></span>
+      </div>
+    );
+  }
   if (error) return <div className="results-chip error-chip" role="alert"><span>{t("Simulation failed: {e}", { e: error })}</span></div>;
   if (!run) return null;
   const m = run.results.metrics;

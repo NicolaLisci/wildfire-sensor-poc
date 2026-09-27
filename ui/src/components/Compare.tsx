@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type CompareRow, type Partial as Cfg } from "../api";
+import { runJob, type CompareRow, type Partial as Cfg } from "../api";
+import { ProgressButton } from "./ProgressButton";
 import type { LatLon } from "../geo";
 import type { Params } from "../params";
 import { useI18n } from "../i18n.tsx";
@@ -21,6 +22,7 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
   const [scen, setScen] = useState(2000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [share, setShare] = useState<number | null>(null);
 
   const add = () => {
     const name = t("Configuration {l}", { l: String.fromCharCode(65 + saved.length) });
@@ -34,12 +36,14 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
     setBusy(true);
     setError(null);
     try {
-      const r = await api.compare(saved.map(({ name, config, nodes, gateway }) => ({ name, config, nodes, gateway })), scen);
-      setRows(r.rows);
+      setShare(0);
+      const job = runJob<{ rows: CompareRow[] }>("/api/jobs/compare", { configs: saved.map(({ name, config, nodes, gateway }) => ({ name, config, nodes, gateway })), scenarios: scen }, (s) => setShare(s));
+      setRows((await job.promise).rows);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setShare(null);
     }
   };
 
@@ -67,7 +71,7 @@ export function Compare({ params, config, nodes, gateway }: { params: Params; co
           {[500, 2000, 10000].map((v) => <option key={v} value={v}>{n(v)}</option>)}
         </select>
       </label>
-      <button className="primary" onClick={go} disabled={busy || saved.length < 2}>{busy ? t("Comparing…") : t("Compare {n} configurations", { n: saved.length })}</button>
+      <ProgressButton onClick={go} share={share} busy={busy} disabled={busy || saved.length < 2}>{busy ? `${t("Comparing…")} ${Math.round((share ?? 0) * 100)}%` : t("Compare {n} configurations", { n: saved.length })}</ProgressButton>
       {error && <p className="error">{error}</p>}
       {rows && (
         <table className="data compare-table">

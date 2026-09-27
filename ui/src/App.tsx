@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleMarker, Tooltip } from "react-leaflet";
-import { api, type MCResponse } from "./api";
+import { api, runJob, type MCResponse } from "./api";
 import { detectionColor, detectionRamp, radioColor, rgba, riskColor, smokeColor } from "./colors";
 import { Compare } from "./components/Compare";
 import { GridOverlay } from "./components/GridOverlay";
@@ -122,16 +122,20 @@ export function App() {
     place(toConfig(next), gw);
   };
 
+  const [runShare, setRunShare] = useState<number | null>(null);
   const runMC = async () => {
     setBusy("run");
     setError(null);
+    setRunShare(0);
     try {
-      setRun(await api.montecarlo(config, nodes, gateway));
+      const job = runJob<MCResponse>("/api/jobs/montecarlo", { config, nodes, gateway }, (share) => setRunShare(share));
+      setRun(await job.promise);
       setStale(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(null);
+      setRunShare(null);
     }
   };
 
@@ -283,19 +287,19 @@ export function App() {
           )}
 
           {tab === "mc" && (run || error || busy === "run") && !showResults && (
-            <ResultsSummary run={run} error={error} running={busy === "run"} stale={stale} onOpen={() => setShowResults(true)} />
+            <ResultsSummary run={run} error={error} running={busy === "run"} share={runShare} stale={stale} onOpen={() => setShowResults(true)} />
           )}
           {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
           {mapFull && (
             <div className="map-full-actions">
-              {tab === "mc" && <RunButton busy={busy} nodeCount={nodes.length} />}
+              {tab === "mc" && <RunButton busy={busy} nodeCount={nodes.length} share={runShare} />}
               <div ref={setOverlayEl} className="map-full-slot" />
             </div>
           )}
         </div>
 
         <aside>
-          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy} nodeCount={nodes.length} /> : undefined}>
+          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy} nodeCount={nodes.length} share={runShare} /> : undefined}>
           {tab === "mc" && (
             <>
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}

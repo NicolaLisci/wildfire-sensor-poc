@@ -520,3 +520,10 @@ main > aside { padding: 0; overflow: hidden; display: flex; }
 .place-status .link { padding: 0; }
 button.link.reset { padding: 0; font-size: 0.85rem; }
 button.link:disabled { color: var(--muted); text-decoration: none; cursor: default; opacity: 0.7; }
+
+/* progress inside buttons and in the running summary */
+button.primary.progress-btn.working { background-color: #5f8f82; background-repeat: no-repeat; opacity: 1; cursor: progress; font-variant-numeric: tabular-nums; }
+.results-chip.running { padding-right: 18px; }
+.chip-bar { flex: 0 0 180px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.chip-bar span { display: block; height: 100%; background: var(--action); transition: width 0.3s ease; }
+.results-chip.running .chip-main strong { font-variant-numeric: tabular-nums; }
