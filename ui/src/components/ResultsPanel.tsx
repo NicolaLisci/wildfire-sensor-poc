@@ -12,6 +12,7 @@ export const RISK_LABEL: Record<string, string> = {
   single_weather: "Only one wind condition is simulated",
   radio_flat_terrain: "Radio model ignores terrain",
   vegetation_uniform: "Vegetation is uniform: land cover and fuel types are not used",
+  background_assumed: "PM2.5 background is an assumption, not the local air",
 };
 
 const pm = (lo: number, hi: number) => (hi - lo) / 2;
@@ -117,6 +118,13 @@ export function ResultsDrawer({ run, stale, onClose }: { run: MCResponse; stale:
             {causes.map((c) => (
               <div key={c} className="funnel-row"><span><i className="dot-key" style={{ background: CAUSE_COLOR[c] }} /> {t(CAUSE_LABEL[c])}</span><Bar value={f.of_failures[c]} color={CAUSE_COLOR[c]} /><strong>{pct(f.of_failures[c], 0)}</strong></div>
             ))}
+          </div>
+        )}
+        {r.background && (
+          <div className="false-alarms">
+            <h3>{t("False alarms from the background air")}</h3>
+            <p><strong>{pct(r.background.share_hours_over_alert, 1)}</strong> {t("of fire-season hours: background PM2.5 alone would exceed the alert threshold on every sensor (about {h} hours per season).", { h: n(Math.round(r.background.hours_per_season_over_alert)) })}</p>
+            <p className="hint">{t("CAMS {a}–{b}: median {m} µg/m³, 99th percentile {p} µg/m³, grid point {d} km away (regional air, ~80 km cells).", { a: r.background.period[0].slice(0, 4), b: r.background.period[1].slice(0, 4), m: n(r.background.median, 1), p: n(r.background.p99, 0), d: n(r.background.distance_km, 0) })}</p>
           </div>
         )}
         {r.risks && r.risks.length > 0 && (

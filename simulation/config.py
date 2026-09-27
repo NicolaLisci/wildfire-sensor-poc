@@ -139,6 +139,7 @@ class PMS(Section):
     sampling_interval_s: Param = PMS5003_DEFAULTS["sampling_interval_s"]
     warmup_s: Param = PMS5003_DEFAULTS["warmup_s"]
     background_ug_m3: Param = PMS5003_DEFAULTS["background_ug_m3"]
+    background_source: Param = P("assumed", "assumed", "assumed | cams (fire-season median of CAMS EAC4 PM2.5 at the study area)")
     pm_threshold_ug_m3: Param = PMS5003_DEFAULTS["pm_threshold_ug_m3"]
     pm1_ratio: Param = PMS5003_DEFAULTS["pm1_ratio"]
     pm10_ratio: Param = PMS5003_DEFAULTS["pm10_ratio"]

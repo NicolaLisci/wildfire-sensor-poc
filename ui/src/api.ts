@@ -51,6 +51,8 @@ export interface MCResults {
   failure_map?: Grid & { causes: FailureCause[]; share: Record<FailureCause, (number | null)[][]> };
   funnel?: { detection_within_target: number; delivery_given_detection: number | null; end_to_end: number };
   risks?: { key: string }[];
+  background?: { median: number; p90: number; p99: number; share_hours_over_alert: number; hours_per_season_over_alert: number; period: [string, string]; grid_lat: number; grid_lon: number; distance_km: number } | null;
+  data_sources?: { source_id: string }[];
 }
 
 export interface TornadoRow { parameter: string; low: number; high: number; metric_low: number; metric_high: number; effect: number; provenance: string; priority: "HIGH" | "MEDIUM" | "LOW"; experiment: string }

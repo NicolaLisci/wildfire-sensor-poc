@@ -608,3 +608,6 @@ button.primary.progress-btn.secondary-look:not(.working) { background: transpare
 .node-menu .hint { margin: 0; }
 .node-menu button.danger { border: 1.5px solid var(--alert); color: var(--alert); background: #fff; border-radius: var(--radius-m); padding: 8px 10px; font-weight: 700; cursor: pointer; }
 .node-menu button.danger:hover { background: #fbe3df; }
+
+.false-alarms h3 { font-size: 0.92rem; margin: 0 0 6px; }
+.false-alarms p { margin: 0 0 4px; font-size: 0.86rem; }

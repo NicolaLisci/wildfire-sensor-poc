@@ -415,4 +415,9 @@ export const IT: Record<string, string> = {
   "Remove sensor": "Rimuovi sensore",
   "{n} on the map. Tap the map to add one, drag to move, tap a sensor to remove it.": "{n} sulla mappa. Tocca la mappa per aggiungerne uno, trascina per spostare, tocca un sensore per rimuoverlo.",
   "{n} on the map. Click the map to add, drag to move, right-click or click a sensor to remove it.": "{n} sulla mappa. Clicca la mappa per aggiungerne, trascina per spostare, tasto destro o clic su un sensore per rimuoverlo.",
+  "Real PM2.5 background: sets the sensors' baseline and estimates false alarms from dust and pollution": "Fondo PM2.5 reale: imposta il livello di base dei sensori e stima i falsi allarmi da polveri e inquinamento",
+  "PM2.5 background is an assumption, not the local air": "Il fondo di PM2.5 è un'assunzione, non l'aria locale",
+  "False alarms from the background air": "Falsi allarmi dall'aria di fondo",
+  "of fire-season hours: background PM2.5 alone would exceed the alert threshold on every sensor (about {h} hours per season).": "delle ore della stagione degli incendi: il PM2.5 di fondo da solo supererebbe la soglia di allerta su tutti i sensori (circa {h} ore per stagione).",
+  "CAMS {a}–{b}: median {m} µg/m³, 99th percentile {p} µg/m³, grid point {d} km away (regional air, ~80 km cells).": "CAMS {a}–{b}: mediana {m} µg/m³, 99° percentile {p} µg/m³, punto di griglia a {d} km (aria regionale, celle di circa 80 km).",
 };

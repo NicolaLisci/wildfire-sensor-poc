@@ -194,6 +194,12 @@ else is `assumed` until measured.
 **Coverage:** fires of roughly 30 ha and more. **Sibiri:** 22 burnt areas within 25 km, 4 945 ha, 2016–2026 (fetched 2026-09-27).  
 **Use:** past-fires map layer and a kernel term in the ignition-risk layer.
 
+### CAMS-EAC4 — CAMS global reanalysis EAC4, surface PM2.5
+**Publisher:** Copernicus Atmosphere Monitoring Service (ECMWF), Atmosphere Data Store API (dataset `cams-global-reanalysis-eac4`), same account/token as CDS after accepting the ADS policies and the dataset licence. Available to 2025-12-31 (checked 2026-09-27).  
+**Resolution:** 0.75° (~80 km), 3-hourly. A regional background, not local air.  
+**Sibiri:** June–September 2023–2025, grid point 39.75 N 8.25 E (~40 km), 2 928 samples: median 8.9 µg/m³, p90 20.9, p99 54.1, max 94.7. With the default alert threshold (25 µg/m³ above background) the background alone exceeds it in 3.3 % of season hours (~98 h per season).  
+**Use:** `sensors.pms.background_source: cams` sets the PM background to the median and reports a background-only false-alert share. On demand the server downloads the latest complete season (one request, about a minute; three seasons took 6.4 min).
+
 ### OSM-NOMINATIM — OpenStreetMap place search
 **URL:** https://nominatim.openstreetmap.org/ (usage policy: identifying User-Agent, max 1 request/s, no bulk).  
 **Use:** the UI place search, proxied by `GET /api/geocode`.

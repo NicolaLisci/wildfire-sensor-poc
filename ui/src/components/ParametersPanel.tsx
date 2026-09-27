@@ -162,6 +162,7 @@ export function ParametersPanel({ touch = false, params: p, onChange, onPlace, o
         <label className="check"><input type="checkbox" checked={p.slopeEffect} onChange={(e) => onChange({ slopeEffect: e.target.checked })} /> {t("Slope: fires on steep ground grow faster")} <span className="src">Copernicus DEM 30 m</span></label>
         <label className="check"><input type="checkbox" checked={p.terrainRadio} onChange={(e) => onChange({ terrainRadio: e.target.checked })} /> {t("Radio with terrain: hills between sensor and gateway weaken the signal")} <span className="src">Copernicus DEM 30 m</span></label>
         <label className="check"><input type="checkbox" checked={p.fireHistory} onChange={(e) => onChange({ fireHistory: e.target.checked })} /> {t("Past fires raise the ignition risk (with ignitions near roads and buildings)")} <span className="src">EFFIS</span></label>
+        <label className="check"><input type="checkbox" checked={p.camsBackground} onChange={(e) => onChange({ camsBackground: e.target.checked })} /> {t("Real PM2.5 background: sets the sensors' baseline and estimates false alarms from dust and pollution")} <span className="src">CAMS EAC4</span></label>
         <p className="hint">{t("Downloaded automatically for the chosen area the first time, then kept.")}</p>
       </fieldset>
 

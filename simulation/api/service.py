@@ -52,6 +52,12 @@ def make_config(partial: dict | None) -> SimConfig:
 def prepare_data(partial, progress=None) -> None:
     """Download what a run needs before taking the heavy-work lock (network waits)."""
     v = make_config(partial).values()
+    if v["sensors"]["pms"].get("background_source") == "cams":
+        from simulation.core.cams import ensure_background
+
+        if progress:
+            progress({"phase": "copernicus", "done": 0, "total": 1})
+        ensure_background(float(v["area"]["center_lat"]), float(v["area"]["center_lon"]))
     if v["weather"]["model"] == "era5":
         from simulation.core.era5 import ensure_climatology
 
@@ -194,11 +200,32 @@ def main_risks(cfg: SimConfig) -> list[dict]:
         out.append({"key": "radio_flat_terrain"})
     if r["fire"]["fuel_model"]["value"] == "uniform":
         out.append({"key": "vegetation_uniform"})
+    if r["sensors"]["pms"]["background_ug_m3"]["provenance"] == "assumed":
+        out.append({"key": "background_assumed"})
     return out
+
+
+def apply_background(partial: dict) -> tuple[dict, dict | None]:
+    """With background_source=cams, the PM background becomes the CAMS season median (literature)."""
+    v = make_config(partial).values()
+    if v["sensors"]["pms"].get("background_source") != "cams":
+        return partial, None
+    from simulation.core.cams import background_stats, find_background
+
+    b = find_background(float(v["area"]["center_lat"]), float(v["area"]["center_lon"]))
+    if b is None:
+        return partial, None
+    stats = background_stats(b, float(v["sensors"]["pms"]["pm_threshold_ug_m3"]), float(v["sensors"]["pms"]["gain"]))
+    p = copy.deepcopy(partial or {})
+    p.setdefault("sensors", {}).setdefault("pms", {})["background_ug_m3"] = {
+        "value": round(stats["median"], 2), "provenance": "literature",
+        "source": f"CAMS EAC4 PM2.5 median, {stats['period'][0]}–{stats['period'][1]} June–September, grid point {b['grid_lat']:.2f}N {b['grid_lon']:.2f}E"}
+    return p, {**stats, "grid_lat": b["grid_lat"], "grid_lon": b["grid_lon"], "distance_km": b["distance_km"], "fetched": b.get("fetched")}
 
 
 def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None, progress=None) -> dict:
     prepare_data(partial)  # no-op when the data are already there
+    partial, background = apply_background(partial)
     cfg = make_config(partial)
     _check(cfg, n_scenarios)
     v = cfg.values()
@@ -208,7 +235,10 @@ def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scena
     cb = (lambda done, n: progress({"phase": "montecarlo", "done": done, "total": n})) if progress else None
     runner = MonteCarloRunner(cfg, xy, gw, risk)
     result = runner.run(progress=cb, n_scenarios=n_scenarios)
-    out = {"results": {**result_dict(result, cfg, xy, gw), "risks": main_risks(cfg), "data_sources": data_sources(cfg, runner.site, runner.risk)}, "notice": NOTICE, "trace": trace}
+    sources = data_sources(cfg, runner.site, runner.risk)
+    if background:
+        sources.append({k: background[k] for k in ("source_id", "grid_lat", "grid_lon", "period", "fetched", "distance_km")})
+    out = {"results": {**result_dict(result, cfg, xy, gw), "risks": main_risks(cfg), "data_sources": sources, "background": background}, "notice": NOTICE, "trace": trace}
     if save:
         out["run_id"] = save_run(result, cfg, xy, gw, out_dir=results_dir(), label=label)
     return out

@@ -31,6 +31,7 @@ export interface Params {
   slopeEffect: boolean;
   terrainRadio: boolean;
   fireHistory: boolean;
+  camsBackground: boolean;
 }
 
 export const DEFAULT_PARAMS: Params = {
@@ -57,6 +58,7 @@ export const DEFAULT_PARAMS: Params = {
   slopeEffect: true,
   terrainRadio: true,
   fireHistory: true,
+  camsBackground: true,
 };
 
 /** Partial V1 config sent to the API; every value set here is recorded as an assumption. */
@@ -68,7 +70,7 @@ export function toConfig(p: Params): Partial {
     plume: { ground_fraction: p.groundFraction },
     fire: { fuel_model: p.realVegetation ? "landcover" : "uniform", slope_effect: p.slopeEffect },
     radio: { model: p.terrainRadio ? "terrain_lora" : "simple_lora" },
-    sensors: { node_type: p.nodeType, pms: { pm_threshold_ug_m3: p.pmThreshold, gain: p.pmGain }, bme: { voc_threshold: p.vocThreshold } },
+    sensors: { node_type: p.nodeType, pms: { pm_threshold_ug_m3: p.pmThreshold, gain: p.pmGain, background_source: p.camsBackground ? "cams" : "assumed" }, bme: { voc_threshold: p.vocThreshold } },
     detection: { target_minutes: p.target },
     monte_carlo: p.precision === "fixed"
       ? { mode: "fixed", scenarios: p.scenarios }

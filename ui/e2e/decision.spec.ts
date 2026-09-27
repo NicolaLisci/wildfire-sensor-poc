@@ -18,6 +18,7 @@ test("results lead with the end-to-end outcome, its confidence and the funnel", 
   await expect(drawer.locator(".outcome")).toContainText("fermato"); // adaptive precision is the default
   await expect(drawer.locator(".funnel")).toContainText("Allerta end-to-end");
   await expect(drawer.locator(".risks")).toContainText("non è calibrata sul campo");
+  await expect(drawer.locator(".false-alarms")).toContainText("ore della stagione degli incendi");
 });
 
 test("failure-cause layer shows its legend", async ({ page }) => {
