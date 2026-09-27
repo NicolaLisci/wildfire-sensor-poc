@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleMarker, Tooltip } from "react-leaflet";
-import { api, runJob, type MCResponse } from "./api";
+import { CircleMarker, Polygon, Tooltip } from "react-leaflet";
+import { api, runJob, type Climatology, type MCResponse } from "./api";
 import { detectionColor, detectionRamp, radioColor, rgba, riskColor, smokeColor } from "./colors";
 import { Compare } from "./components/Compare";
 import { GridOverlay } from "./components/GridOverlay";
@@ -26,9 +26,19 @@ import { PHONE, useMedia } from "./useMedia";
 import type { JobProgress } from "./api";
 
 type Tab = "mc" | "feasibility" | "single" | "sensitivity" | "compare" | "node";
-type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean; failures: boolean };
+type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean; failures: boolean; relief: boolean; vegetation: boolean; fires: boolean };
 const TABS: Tab[] = ["mc", "feasibility", "single", "sensitivity", "compare", "node"];
 
+interface TerrainGrid { xs: number[]; ys: number[]; values: number[][]; provenance: string }
+interface FireLayer { fires: { date: string; year: number; area_ha: number; commune: string; rings: [number, number][][] }[]; summary: { count: number; total_ha: number; years: number[] } }
+const VEG_RGB: Record<number, [number, number, number]> = { 10: [34, 102, 51], 20: [140, 160, 60], 30: [214, 200, 110], 40: [240, 150, 200], 50: [200, 40, 40], 60: [180, 180, 180], 80: [60, 120, 210] };
+const VEG_LABEL: Record<number, string> = { 10: "Tree cover", 20: "Shrubland (macchia)", 30: "Grassland", 40: "Cropland", 50: "Built-up", 60: "Bare ground", 80: "Water" };
+const vegColor = (v: number): [number, number, number, number] => { const c = VEG_RGB[Math.round(v)]; return c ? [c[0], c[1], c[2], 200] : [0, 0, 0, 0]; };
+const reliefColor = (g: TerrainGrid) => {
+  const flat = g.values.flat();
+  const lo = Math.min(...flat), hi = Math.max(...flat);
+  return (v: number): [number, number, number, number] => { const k = (v - lo) / Math.max(hi - lo, 1); const c = Math.round(235 - 170 * k); return [c, c - 5, c - 20, 170]; };
+};
 const CAUSE_RGB: [number, number, number, number][] = [[59, 74, 140, 190], [217, 154, 30, 190], [138, 79, 179, 190]];
 const causeColor = (v: number) => CAUSE_RGB[Math.round(v)] ?? [0, 0, 0, 0];
 
@@ -46,7 +56,7 @@ export function App() {
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Layers>({ heatmap: true, gaps: false, ignitions: false, risk: false, radio: false, failures: false });
+  const [layers, setLayers] = useState<Layers>({ heatmap: true, gaps: false, ignitions: false, risk: false, radio: false, failures: false, relief: false, vegetation: false, fires: false });
   const [risk, setRisk] = useState<Awaited<ReturnType<typeof api.risk>> | null>(null);
   const [radio, setRadio] = useState<Awaited<ReturnType<typeof api.radio>> | null>(null);
   const [trace, setTrace] = useState<MCResponse["trace"]>(null);
@@ -81,9 +91,9 @@ export function App() {
 
   const config = useMemo(() => toConfig(params), [params]);
   useEffect(() => {
-    api.climatology(params.centerLat, params.centerLon).then((c) => {
-      setClimate(c);
-      if (!c) setParams((q) => (q.windMode === "era5" ? { ...q, windMode: "random" } : q));
+    api.climatology(params.centerLat, params.centerLon).then(({ climatology: c, can_fetch }) => {
+      setClimate(c); setCanFetchClimate(can_fetch);
+      if (!c && !can_fetch) setParams((q) => (q.windMode === "era5" ? { ...q, windMode: "random" } : q));
     }).catch(() => setClimate(null));
   }, [params.centerLat, params.centerLon]);
   const phone = useMedia(PHONE);
@@ -92,10 +102,29 @@ export function App() {
   const [overlayEl, setOverlayEl] = useState<HTMLDivElement | null>(null);
   const [job, setJob] = useState<{ id: string; progress: JobProgress | null; started: number } | null>(null);
   const [optimizerOn, setOptimizerOn] = useState(true);
-  const [climate, setClimate] = useState<Awaited<ReturnType<typeof api.climatology>>>(null);
+  const [climate, setClimate] = useState<Climatology | null>(null);
+  const [canFetchClimate, setCanFetchClimate] = useState(false);
+  const [climateJob, setClimateJob] = useState<{ elapsed: number } | null>(null);
+  const [climateError, setClimateError] = useState<string | null>(null);
+  const fetchClimate = async () => {
+    setClimateJob({ elapsed: 0 }); setClimateError(null);
+    try {
+      const job = runJob<Climatology>("/api/jobs/climatology", { lat: params.centerLat, lon: params.centerLon }, (_s, p) => setClimateJob({ elapsed: (p as { elapsed_s?: number }).elapsed_s ?? 0 }));
+      setClimate(await job.promise);
+    } catch (e) {
+      setClimateError((e as Error).message);
+      setParams((q) => (q.windMode === "era5" ? { ...q, windMode: "random" } : q));
+    } finally {
+      setClimateJob(null);
+    }
+  };
   useEffect(() => { if (!phone) { setMapFull(false); setSheet(null); } }, [phone]);
   const touch = () => setStale(true);
-  const changeParams = (p: Partial<Params>) => { setParams((q) => ({ ...q, ...p })); touch(); };
+  const changeParams = (p: Partial<Params>) => {
+    setParams((q) => ({ ...q, ...p }));
+    touch();
+    if (p.windMode === "era5" && !climate && canFetchClimate && !climateJob) fetchClimate();
+  };
 
   const place = useCallback(async (cfg = config, gw = gateway) => {
     setBusy("place");
@@ -174,6 +203,13 @@ export function App() {
   useEffect(() => {
     if (layers.risk) api.risk(config).then(setRisk).catch((e) => setError(e.message));
   }, [layers.risk, params.radius, params.centerLat, params.centerLon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [terrain, setTerrain] = useState<{ relief?: TerrainGrid; vegetation?: TerrainGrid; fires?: FireLayer }>({});
+  useEffect(() => { setTerrain({}); }, [params.centerLat, params.centerLon]);
+  useEffect(() => {
+    (["relief", "vegetation", "fires"] as const).forEach((k) => {
+      if (layers[k] && !terrain[k]) api.territory(config, k).then((d) => setTerrain((s) => ({ ...s, [k]: d }))).catch((e) => setError(e.message));
+    });
+  }, [layers.relief, layers.vegetation, layers.fires, params.centerLat, params.centerLon]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (layers.radio) api.radio(config, gateway).then(setRadio).catch((e) => setError(e.message));
   }, [layers.radio, params.radius, gateway]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -222,7 +258,7 @@ export function App() {
     <>
       <fieldset className="layer-toggles">
         <legend>{t("Map layers")}</legend>
-        {([["heatmap", t("Detection heatmap")], ["failures", t("Why fires are missed")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
+        {([["heatmap", t("Detection heatmap")], ["failures", t("Why fires are missed")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")], ["fires", t("Past fires (EFFIS)")], ["vegetation", t("Vegetation (WorldCover)")], ["relief", t("Relief (DEM)")]] as [keyof Layers, string][]).map(([k, l]) => (
           <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
         ))}
       </fieldset>
@@ -238,6 +274,9 @@ export function App() {
           <p className="legend-note cause-legend">{(["no_detection", "late", "radio"] as FailureCause[]).map((c) => <span key={c}><i className="dot-key" style={{ background: CAUSE_COLOR[c] }} /> {t(CAUSE_LABEL[c])}</span>)}</p>
         )}
         {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
+        {layers.fires && terrain.fires && <p className="legend-note">{t("{n} burnt areas since {y}, {h} ha in total, within 25 km (EFFIS maps fires of about 30 ha and more)", { n: terrain.fires.summary.count, y: terrain.fires.summary.years[0] ?? "–", h: Math.round(terrain.fires.summary.total_ha) })}</p>}
+        {layers.vegetation && terrain.vegetation && <p className="legend-note veg-legend">{Object.entries(VEG_RGB).map(([k, c]) => <span key={k}><i className="dot-key" style={{ background: `rgb(${c.join(",")})` }} /> {t(VEG_LABEL[+k])}</span>)}</p>}
+        {layers.relief && terrain.relief && <p className="legend-note">{t("Elevation {a}–{b} m (darker = higher)", { a: Math.round(Math.min(...terrain.relief.values.flat())), b: Math.round(Math.max(...terrain.relief.values.flat())) })}</p>}
         {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
         {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
       </div>
@@ -303,6 +342,13 @@ export function App() {
           >
             {tab === "mc" && layers.risk && risk && <GridOverlay frame={FRAME} xs={risk.xs} ys={risk.ys} values={risk.values} color={riskColor} />}
             {tab === "mc" && layers.radio && radio && <GridOverlay frame={FRAME} xs={radio.xs} ys={radio.ys} values={radio.pdr} color={radioColor} />}
+            {tab === "mc" && layers.relief && terrain.relief && <GridOverlay frame={FRAME} xs={terrain.relief.xs} ys={terrain.relief.ys} values={terrain.relief.values} color={reliefColor(terrain.relief)} opacity={0.75} />}
+            {tab === "mc" && layers.vegetation && terrain.vegetation && <GridOverlay frame={FRAME} xs={terrain.vegetation.xs} ys={terrain.vegetation.ys} values={terrain.vegetation.values} color={vegColor} opacity={0.7} />}
+            {tab === "mc" && layers.fires && terrain.fires?.fires.map((f, i) => f.rings.map((ring, j) => (
+              <Polygon key={`${i}-${j}`} positions={ring.map(([lon, lat]) => [lat, lon] as [number, number])} pathOptions={{ color: "#c4321f", weight: 1.5, fillOpacity: 0.25 }}>
+                <Tooltip>{t("Burnt {d}: {a} ha, {c}", { d: f.date, a: f.area_ha, c: f.commune })}</Tooltip>
+              </Polygon>
+            )))}
             {tab === "mc" && layers.heatmap && hm && <GridOverlay frame={FRAME} xs={hm.xs} ys={hm.ys} values={hm.p} color={detectionColor} opacity={0.85} />}
             {tab === "mc" && layers.failures && failureGrid && <GridOverlay frame={FRAME} xs={failureGrid.xs} ys={failureGrid.ys} values={failureGrid.values} color={causeColor} opacity={0.8} />}
             {tab === "mc" && layers.gaps && run?.results.coverage_gaps.map(([x, y], i) => (
@@ -341,20 +387,20 @@ export function App() {
           {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
           {mapFull && (
             <div className="map-full-actions">
-              {tab === "mc" && <RunButton busy={busy} nodeCount={nodes.length} share={runShare} />}
+              {tab === "mc" && <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} />}
               <div ref={setOverlayEl} className="map-full-slot" />
             </div>
           )}
         </div>
 
         <aside>
-          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy} nodeCount={nodes.length} share={runShare} /> : undefined}>
+          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} /> : undefined}>
           {tab === "mc" && (
             <>
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} />
+              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} climatology={climate} canFetchClimate={canFetchClimate} climateJob={climateJob} climateError={climateError} />
               <fieldset className="study">
                 <legend>{t("Study")}</legend>
                 <div className="study-buttons">

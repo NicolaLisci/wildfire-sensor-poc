@@ -49,11 +49,14 @@ def make_config(partial: dict | None) -> SimConfig:
     return cfg
 
 
+def climatology_from(m: dict | None) -> dict | None:
+    return None if m is None else {k: m[k] for k in ("name", "source_id", "grid_lat", "grid_lon", "period", "fetched", "distance_km") if k in m}
+
+
 def climatology(lat: float, lon: float) -> dict | None:
     from simulation.core.era5 import find_climatology
 
-    m = find_climatology(lat, lon)
-    return None if m is None else {k: m[k] for k in ("name", "source_id", "grid_lat", "grid_lon", "period", "fetched", "distance_km") if k in m}
+    return climatology_from(find_climatology(lat, lon))
 
 
 def _nominatim(q: str, lang: str) -> list[dict]:
@@ -308,3 +311,23 @@ def placement_job(partial, gateway=None):
 def check_request(partial, n_scenarios=None) -> None:
     """Validate a job request before it is queued (422/400/501 early)."""
     _check(make_config(partial), n_scenarios)
+
+
+def territory_layers(partial, which: str) -> dict:
+    """Grids / polygons for the map: relief, vegetation, past fires."""
+    from simulation.core import site as S
+
+    cfg = make_config(partial)
+    area = study_area(cfg.values())
+    if which == "relief":
+        dem = S.dem_layer(area)
+        step = 2  # 60 m display grid
+        return _jsonable({"xs": dem.xs[::step], "ys": dem.ys[::step], "values": dem.values[::step, ::step].round(1), "provenance": dem.provenance})
+    if which == "vegetation":
+        lc = S.landcover_layer(area)
+        step = 2  # 40 m display grid
+        return _jsonable({"xs": lc.xs[::step], "ys": lc.ys[::step], "values": lc.values[::step, ::step], "classes": S.WC_CLASSES, "provenance": lc.provenance})
+    if which == "fires":
+        fires, meta = S.fire_history(area)
+        return {"fires": [{"date": f["date"], "year": f["year"], "area_ha": f["area_ha"], "commune": f["commune"], "rings": f["rings"]} for f in fires], "summary": meta, "provenance": "EFFIS burnt areas (EFFIS-BA)"}
+    raise GuardError(f"unknown layer {which}")

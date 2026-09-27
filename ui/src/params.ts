@@ -27,6 +27,10 @@ export interface Params {
   targetProbability: number;
   scenarios: number;
   precision: Precision;
+  realVegetation: boolean;
+  slopeEffect: boolean;
+  terrainRadio: boolean;
+  fireHistory: boolean;
 }
 
 export const DEFAULT_PARAMS: Params = {
@@ -49,15 +53,21 @@ export const DEFAULT_PARAMS: Params = {
   targetProbability: 0.9,
   scenarios: 10000,
   precision: "balanced",
+  realVegetation: true,
+  slopeEffect: true,
+  terrainRadio: true,
+  fireHistory: true,
 };
 
 /** Partial V1 config sent to the API; every value set here is recorded as an assumption. */
 export function toConfig(p: Params): Partial {
   return {
     area: { center_lat: p.centerLat, center_lon: p.centerLon, name: p.placeName, radius_m: p.radius },
-    ignition: { model: p.ignition },
+    ignition: { model: p.ignition, fire_history: p.fireHistory },
     weather: { model: p.windMode === "fixed" ? "fixed" : p.windMode === "era5" ? "era5" : "monte_carlo", wind_dir_deg: p.windDir, wind_speed_ms: p.windSpeed },
     plume: { ground_fraction: p.groundFraction },
+    fire: { fuel_model: p.realVegetation ? "landcover" : "uniform", slope_effect: p.slopeEffect },
+    radio: { model: p.terrainRadio ? "terrain_lora" : "simple_lora" },
     sensors: { node_type: p.nodeType, pms: { pm_threshold_ug_m3: p.pmThreshold, gain: p.pmGain }, bme: { voc_threshold: p.vocThreshold } },
     detection: { target_minutes: p.target },
     monte_carlo: p.precision === "fixed"

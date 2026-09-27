@@ -63,9 +63,22 @@ test("a study can be exported and imported back", async ({ page }) => {
 test("local ERA5 climate drives the wind for Sibiri", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Clima locale" }).click();
-  await expect(page.locator(".params")).toContainText("ERA5-Land 2015–2024");
+  await expect(page.locator(".params")).toContainText(/ERA5-Land 2015–20\d\d/);
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   await page.locator(".results-chip").getByRole("button", { name: "Dettagli" }).click();
   await expect(page.locator(".risks")).not.toContainText("climatologia locale");
+});
+
+test("territory data: toggles in the panel and layers on the map", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".territory")).toContainText("ESA WorldCover 10 m");
+  await page.getByLabel("Incendi passati (EFFIS)").check();
+  await expect(page.locator(".map-legend")).toContainText("aree bruciate dal");
+  await page.getByLabel("Vegetazione (WorldCover)").check();
+  await expect(page.locator(".veg-legend")).toContainText("Bosco");
+  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
+  await page.locator(".results-chip").getByRole("button", { name: "Dettagli" }).click();
+  await expect(page.locator(".risks")).not.toContainText("ignora il terreno");
 });

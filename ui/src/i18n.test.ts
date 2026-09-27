@@ -26,7 +26,7 @@ describe("i18n", () => {
     // keys reached through variables
     ["Hexagonal grid", "Square grid", "Random", "Near roads and buildings", "Optimized (greedy)", "N", "NE", "E", "SE", "S", "SW", "W", "NW",
       "PM2.5 alert threshold", "VOC proxy threshold", "PM sensor gain", "Smoke reaching the ground", "Wind speed (fixed wind)",
-      "Number of sensors (re-placed, spacing follows)", "Radio path-loss exponent", "Street map", "Satellite", "Topographic", ...WIZARD_STRINGS, ...NODE_STRINGS, ...Object.values(CAUSE_LABEL), ...Object.values(RISK_LABEL), ...Object.values(PARAM_LABEL), "HIGH", "MEDIUM", "LOW", "assumed", "literature", "precision reached", "maximum scenarios", "budget below one sensor plus the gateway"].forEach((k) => keys.add(k));
+      "Number of sensors (re-placed, spacing follows)", "Radio path-loss exponent", "Street map", "Satellite", "Topographic", ...WIZARD_STRINGS, ...NODE_STRINGS, ...Object.values(CAUSE_LABEL), ...Object.values(RISK_LABEL), ...Object.values(PARAM_LABEL), "HIGH", "MEDIUM", "LOW", "assumed", "literature", "precision reached", "maximum scenarios", "budget below one sensor plus the gateway", "Tree cover", "Shrubland (macchia)", "Grassland", "Cropland", "Built-up", "Bare ground", "Water"].forEach((k) => keys.add(k));
     const missing = [...keys].filter((k) => !(k in IT));
     expect(missing).toEqual([]);
   });

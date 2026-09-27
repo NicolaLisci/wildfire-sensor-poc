@@ -455,7 +455,7 @@ main > aside { padding: 0; overflow: hidden; display: flex; }
 .results-chip .chip-stale { position: absolute; top: -11px; left: 18px; background: #fff3d6; border: 1px solid #e8c77a; border-radius: 999px; padding: 0 8px; line-height: 1.5; }
 @media (max-width: 1100px) { .results-chip { width: auto; } }
 
-.map-legend { height: 276px; display: flex; flex-direction: column; }
+.map-legend { height: 340px; display: flex; flex-direction: column; }
 .legend-notes { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .smoke-legend { height: auto; }
 @media (max-width: 900px) { .map-legend { height: 240px; } .smoke-legend { height: auto; } }
@@ -594,3 +594,8 @@ button.primary.progress-btn.secondary-look:not(.working) { background: transpare
 
 .segmented.three { grid-template-columns: 1fr 1fr 1fr; }
 .segmented.three button { font-size: 0.85rem; padding: 7px 4px; }
+
+.territory label.check { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; font-size: 0.86rem; color: var(--ink); margin-bottom: 8px; }
+.territory label.check input { margin-top: 3px; }
+.territory .src { grid-column: 2; font-size: 0.75rem; color: var(--muted); }
+.veg-legend span { display: inline-block; margin-right: 8px; }

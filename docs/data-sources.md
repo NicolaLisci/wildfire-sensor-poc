@@ -175,10 +175,24 @@ else is `assumed` until measured.
 ### ERA5-LAND-TS — ERA5-Land hourly point time series
 **Publisher:** Copernicus Climate Change Service (C3S) / ECMWF, via the Climate Data Store API (dataset `reanalysis-era5-land-timeseries`). Licence: Licence to use Copernicus Products.  
 **Files:** `simulation/data/era5/<name>.csv.gz` (hourly wind direction/speed at 10 m, 2 m temperature, RH) and `<name>.json` (grid point, period, fetch date, derivations).  
-**Sibiri:** grid point 39.5 N 8.6 E (~3 km from the centre), 2015-01-01 to 2024-12-31, 87 672 hours, fetched 2026-09-27.  
+**Sibiri:** grid point 39.5 N 8.6 E (~3 km from the centre), 2015-01-01 to 2026-09-22, 102 792 hours, fetched 2026-09-27.  
+**On demand:** when the server has CDS credentials (`CDSAPI_KEY`), a climatology is downloaded for any new study area (one request, about a minute) and cached.  
 **Derived:** direction and speed from u10/v10; RH from t2m and d2m with the Magnus formula (Alduchov & Eskridge 1996).  
 **Use:** weather model `era5`: each simulated fire draws one real hour (June–September, 10–20 UTC by default).  
 **Caveat:** a reanalysis averaged over ~9 km cells; it smooths gusts and ridge-top exposure. Refresh or add places with `scripts/fetch_era5_climatology.py` (needs a CDS account and the licence accepted).
+
+### COP-DEM-30 — Copernicus DEM GLO-30
+**Publisher:** ESA / Copernicus, distributed as cloud-optimised GeoTIFF on AWS open data (`copernicus-dem-30m`), 1° tiles, no account.  
+**Use:** terrain-aware LoRa (knife-edge diffraction on a 64-point profile), slope factor on fire spread, relief map layer. Read per study area on demand, cached; Sibiri bundled (`simulation/data/sibiri/dem_*.npz`, fetched 2026-09-27).
+
+### ESA-WC-2021 — ESA WorldCover 10 m v200 (2021)
+**Publisher:** ESA WorldCover consortium, CC-BY 4.0, COG on AWS open data (`esa-worldcover`), 3° tiles, no account.  
+**Use:** land-cover classes → burnable land and spread factor per class (factors are assumptions), vegetation map layer. Chosen over CORINE (CLMS) because it is global and openly downloadable; CORINE is Europe-only and ordered through EU Login.
+
+### EFFIS-BA — EFFIS burnt areas
+**Publisher:** European Forest Fire Information System (JRC / Copernicus EMS). Public WFS `https://maps.effis.emergency.copernicus.eu/effis`, layer `ms:modis.ba.poly`, GeoJSON by bounding box, no account.  
+**Coverage:** fires of roughly 30 ha and more. **Sibiri:** 22 burnt areas within 25 km, 4 945 ha, 2016–2026 (fetched 2026-09-27).  
+**Use:** past-fires map layer and a kernel term in the ignition-risk layer.
 
 ### OSM-NOMINATIM — OpenStreetMap place search
 **URL:** https://nominatim.openstreetmap.org/ (usage policy: identifying User-Agent, max 1 request/s, no bulk).  

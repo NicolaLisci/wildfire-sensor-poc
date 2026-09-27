@@ -15,6 +15,9 @@ interface Props {
   maxScenarios?: number;
   optimizerEnabled?: boolean;
   climatology?: Climatology | null;
+  canFetchClimate?: boolean;
+  climateJob?: { elapsed: number } | null;
+  climateError?: string | null;
   job?: { progress: JobProgress | null; started: number } | null;
   onCancelJob?: () => void;
 }
@@ -33,7 +36,7 @@ export function jobShare(p: JobProgress | null, target: number): number {
 
 const SENSITIVITY_KEYS = ["pmThreshold", "vocThreshold", "pmGain", "groundFraction"] as const;
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null }: Props) {
+export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob, climatology = null, canFetchClimate = false, climateJob = null, climateError = null }: Props) {
   const { t, n, pct } = useI18n();
   const share = job ? jobShare(job.progress, p.targetProbability) : 0;
   const elapsed = job ? (Date.now() - job.started) / 1000 : 0;
@@ -99,8 +102,8 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
 
       <fieldset>
         <legend>{t("Wind")}</legend>
-        <div className={`segmented${climatology ? " three" : ""}`} role="radiogroup">
-          {((climatology ? ["fixed", "random", "era5"] : ["fixed", "random"]) as Params["windMode"][]).map((m) => (
+        <div className={`segmented${climatology || canFetchClimate ? " three" : ""}`} role="radiogroup">
+          {((climatology || canFetchClimate ? ["fixed", "random", "era5"] : ["fixed", "random"]) as Params["windMode"][]).map((m) => (
             <button type="button" key={m} role="radio" aria-checked={p.windMode === m} className={p.windMode === m ? "on" : ""} onClick={() => onChange({ windMode: m })}>
               {m === "fixed" ? t("Fixed") : m === "era5" ? t("Local climate") : t("Random each fire")}
             </button>
@@ -117,6 +120,10 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
               <input type="range" min={0} max={15} step={0.5} value={p.windSpeed} onChange={num("windSpeed")} />
             </label>
           </>
+        ) : p.windMode === "era5" && climateJob ? (
+          <p className="hint climate-status" role="status">{t("Downloading the local climate from Copernicus… {s} s (usually about a minute, once per area)", { s: climateJob.elapsed })}</p>
+        ) : p.windMode === "era5" && climateError ? (
+          <p className="error">{t("Local climate unavailable: {e}", { e: climateError })}</p>
         ) : p.windMode === "era5" && climatology ? (
           <p className="hint">{t("Each fire takes a real hour from ERA5-Land {a}–{b} at {lat}°N {lon}°E ({d} km away): June–September, 10:00–20:00 UTC. Wind, temperature and humidity stay consistent.", { a: climatology.period[0].slice(0, 4), b: climatology.period[1].slice(0, 4), lat: n(climatology.grid_lat, 2), lon: n(climatology.grid_lon, 2), d: n(climatology.distance_km, 1) })}</p>
         ) : (
@@ -146,6 +153,15 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
         <button type="button" className="link reset" disabled={sensitivityIsDefault} onClick={() => onChange(Object.fromEntries(SENSITIVITY_KEYS.map((k) => [k, DEFAULT_PARAMS[k]])) as Partial<Params>)}>
           {t("Reset to defaults")}
         </button>
+      </fieldset>
+
+      <fieldset className="territory">
+        <legend>{t("Territory data")}</legend>
+        <label className="check"><input type="checkbox" checked={p.realVegetation} onChange={(e) => onChange({ realVegetation: e.target.checked })} /> {t("Real vegetation: fire spreads by land-cover class, no fires on water or buildings")} <span className="src">ESA WorldCover 10 m</span></label>
+        <label className="check"><input type="checkbox" checked={p.slopeEffect} onChange={(e) => onChange({ slopeEffect: e.target.checked })} /> {t("Slope: fires on steep ground grow faster")} <span className="src">Copernicus DEM 30 m</span></label>
+        <label className="check"><input type="checkbox" checked={p.terrainRadio} onChange={(e) => onChange({ terrainRadio: e.target.checked })} /> {t("Radio with terrain: hills between sensor and gateway weaken the signal")} <span className="src">Copernicus DEM 30 m</span></label>
+        <label className="check"><input type="checkbox" checked={p.fireHistory} onChange={(e) => onChange({ fireHistory: e.target.checked })} /> {t("Past fires raise the ignition risk (with ignitions near roads and buildings)")} <span className="src">EFFIS</span></label>
+        <p className="hint">{t("Downloaded automatically for the chosen area the first time, then kept.")}</p>
       </fieldset>
 
       <fieldset>

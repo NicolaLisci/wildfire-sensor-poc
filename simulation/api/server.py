@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -174,6 +177,11 @@ def layer_risk(req: ConfigRequest):
     return _call(service.risk_grid, req.config)
 
 
+@app.post("/api/layers/territory/{which}")
+def layer_territory(which: str, req: ConfigRequest):
+    return _call(service.territory_layers, req.config, which)
+
+
 @app.post("/api/layers/radio")
 def layer_radio(req: ConfigRequest):
     return _call(service.radio_grid, req.config, req.gateway)
@@ -191,7 +199,51 @@ def geocode(q: str, lang: str = "en"):
 
 @app.get("/api/climatology")
 def climatology(lat: float, lon: float):
-    return {"climatology": service.climatology(lat, lon)}
+    from simulation.core import era5
+
+    return {"climatology": service.climatology(lat, lon), "can_fetch": era5.can_fetch()}
+
+
+class _Point(BaseModel):
+    lat: float
+    lon: float
+
+
+@app.post("/api/jobs/climatology")
+def job_climatology(req: _Point):
+    from simulation.core import era5
+
+    def validate():
+        from simulation.geo import check_latitude
+
+        check_latitude(req.lat)
+        if not era5.can_fetch():
+            raise service.GuardError("this server has no Copernicus credentials")
+
+    def run(progress):
+        t0 = time.time()
+        progress({"phase": "copernicus", "elapsed_s": 0})
+        stop = threading.Event()
+
+        def tick():
+            while not stop.wait(2.0):
+                try:
+                    progress({"phase": "copernicus", "elapsed_s": round(time.time() - t0)})
+                except Exception:  # noqa: BLE001
+                    return
+
+        threading.Thread(target=tick, daemon=True).start()
+        try:
+            return service.climatology_from(era5.ensure_climatology(req.lat, req.lon))
+        finally:
+            stop.set()
+
+    def go():
+        validate()
+        return MANAGER.submit("climatology", run, heavy=False)
+
+    job = _call(go)
+    return {"job_id": job.id, "status": job.status}
 
 
 @app.get("/api/runs")

@@ -65,6 +65,25 @@ study area + optional risk layer (OSM)
   -> metrics, heatmap, cost
 ```
 
+## Territory data
+
+With the "Territory data" toggles (on by default in the UI) the simulator
+uses, for the chosen area, downloaded on first use and then cached:
+
+- **Vegetation** (ESA WorldCover 10 m): no ignitions on water, bare
+  ground or buildings; spread factor per land-cover class (assumed values
+  in `fire.fuel_ros_factor`).
+- **Slope** (Copernicus DEM 30 m): spread × exp(3.533·tan θ^1.2) at the
+  ignition (FBP), capped at 5×.
+- **Radio with terrain** (Copernicus DEM): diffraction loss of the dominant
+  obstacle between node and gateway (ITU-R P.526 knife edge).
+- **Past fires** (EFFIS): burnt areas raise the ignition risk around them
+  (with "ignitions near roads and buildings").
+- **Local climate** (ERA5-Land): each fire draws a real hour of the fire
+  season; downloaded on demand when the server has Copernicus credentials.
+
+Every run lists these datasets and their versions in `results.data_sources`.
+
 ## Decision support
 
 Design: `docs/superpowers/specs/2026-09-27-decision-support-design.md`.

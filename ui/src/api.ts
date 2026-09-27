@@ -178,7 +178,8 @@ export const api = {
     return r.json();
   },
   cancelJob: (id: string) => fetch(`/api/jobs/${id}`, { method: "DELETE" }),
-  climatology: async (lat: number, lon: number): Promise<Climatology | null> => (await (await fetch(`/api/climatology?lat=${lat}&lon=${lon}`)).json()).climatology,
+  climatology: async (lat: number, lon: number): Promise<{ climatology: Climatology | null; can_fetch: boolean }> => (await fetch(`/api/climatology?lat=${lat}&lon=${lon}`)).json(),
+  territory: (config: Partial, which: "relief" | "vegetation" | "fires") => post<any>(`/api/layers/territory/${which}`, { config }),
   risk: (config: Partial) => post<Grid & { values: (number | null)[][]; provenance: string }>("/api/layers/risk", { config }),
   radio: (config: Partial, gateway: LatLon) => post<Grid & { pdr: (number | null)[][]; provenance: string }>("/api/layers/radio", { config, gateway }),
 };

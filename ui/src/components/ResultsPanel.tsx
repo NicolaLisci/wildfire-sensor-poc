@@ -11,6 +11,7 @@ export const RISK_LABEL: Record<string, string> = {
   weather_not_local: "Wind and weather are generic distributions, not local climatology (ERA5)",
   single_weather: "Only one wind condition is simulated",
   radio_flat_terrain: "Radio model ignores terrain",
+  vegetation_uniform: "Vegetation is uniform: land cover and fuel types are not used",
 };
 
 const pm = (lo: number, hi: number) => (hi - lo) / 2;

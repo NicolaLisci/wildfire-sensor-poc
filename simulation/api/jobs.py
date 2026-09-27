@@ -43,14 +43,37 @@ class JobManager:
         self._lock = threading.Lock()
         threading.Thread(target=self._work, daemon=True, name="sim-jobs").start()
 
-    def submit(self, kind: str, fn: Callable[[Callable[[dict], None]], Any]) -> Job:
+    def submit(self, kind: str, fn: Callable[[Callable[[dict], None]], Any], heavy: bool = True) -> Job:
         job = Job(id=uuid.uuid4().hex[:12], kind=kind)
         with self._lock:
             self.jobs[job.id] = job
             for old in sorted(self.jobs.values(), key=lambda j: j.created)[: max(0, len(self.jobs) - self.MAX_KEEP)]:
                 self.jobs.pop(old.id, None)
-        self.q.put((job, fn))
+        if heavy:
+            self.q.put((job, fn))
+        else:  # I/O-bound (e.g. waiting in the Copernicus queue): own thread, no HEAVY lock
+            threading.Thread(target=self._run, args=(job, fn, False), daemon=True).start()
         return job
+
+    def _run(self, job: Job, fn, heavy: bool):
+        job.status = "running"
+
+        def progress(p: dict):
+            if job.cancel.is_set():
+                raise Cancelled()
+            job.progress = p
+
+        try:
+            if heavy:
+                with HEAVY:
+                    job.result = fn(progress)
+            else:
+                job.result = fn(progress)
+            job.status = "done"
+        except Cancelled:
+            job.status = "cancelled"
+        except Exception as e:  # noqa: BLE001
+            job.status, job.error = "error", f"{type(e).__name__}: {e}"
 
     def get(self, job_id: str) -> Job | None:
         return self.jobs.get(job_id)
