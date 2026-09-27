@@ -10,12 +10,13 @@ interface Props {
   busy: string | null;
   nodeCount: number;
   showScenarios?: boolean;
+  maxScenarios?: number;
 }
 
 const PLACEMENTS: Placement[] = ["hex", "square", "random", "risk_based", "optimized"];
 const PLACEMENT_LABEL: Record<Placement, string> = { hex: "Hexagonal grid", square: "Square grid", random: "Random", risk_based: "Near roads and buildings", optimized: "Optimized (greedy)" };
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true }: Props) {
+export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000 }: Props) {
   const { t, n } = useI18n();
   const num = (k: keyof Params) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ [k]: Number(e.target.value) } as Partial<Params>);
   return (
@@ -120,7 +121,7 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
           <label>
             <span>{t("Scenarios")}</span>
             <select value={p.scenarios} onChange={num("scenarios")}>
-              {[100, 1000, 10000, 100000].map((v) => <option key={v} value={v}>{n(v)}</option>)}
+              {[100, 1000, 10000, 100000].filter((v) => v <= maxScenarios).map((v) => <option key={v} value={v}>{n(v)}</option>)}
             </select>
           </label>
         )}

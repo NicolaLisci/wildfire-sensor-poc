@@ -38,7 +38,7 @@ def health():
 @app.get("/api/config/default")
 def default_config():
     cfg = service.make_config({})
-    return {"config": cfg.resolved(), "values": cfg.values(), "model_version": MODEL_VERSION, "notice": service.NOTICE}
+    return {"config": cfg.resolved(), "values": cfg.values(), "model_version": MODEL_VERSION, "notice": service.NOTICE, "limits": {"max_scenarios": service.max_scenarios()}}
 
 
 @app.post("/api/placement")
@@ -93,13 +93,13 @@ def geocode(q: str, lang: str = "en"):
 
 @app.get("/api/runs")
 def runs():
-    return monte_carlo.list_runs(service.RESULTS_DIR)
+    return monte_carlo.list_runs(service.results_dir())
 
 
 @app.get("/api/runs/{run_id}")
 def run(run_id: str):
     try:
-        return monte_carlo.load_run(run_id, service.RESULTS_DIR)
+        return monte_carlo.load_run(run_id, service.results_dir())
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except FileNotFoundError as e:

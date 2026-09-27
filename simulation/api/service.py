@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import os
 
 import numpy as np
 
@@ -13,7 +14,15 @@ from simulation.core.terrain import build_risk_layer
 from simulation.geo import check_latitude
 from simulation.optimization.placement import optimize_greedy, place
 
-MAX_SCENARIOS = 100_000
+MAX_SCENARIOS = 100_000  # local default; public deployments lower it with SIM_MAX_SCENARIOS
+
+
+def max_scenarios() -> int:
+    return int(os.environ.get("SIM_MAX_SCENARIOS", MAX_SCENARIOS))
+
+
+def results_dir() -> str:
+    return os.environ.get("SIM_RESULTS_DIR", RESULTS_DIR)
 _RISK_CACHE: dict = {}
 
 
@@ -97,8 +106,9 @@ def to_latlon(cfg: SimConfig, xy: np.ndarray) -> list[list[float]]:
 
 def _check(cfg: SimConfig, n: int | None = None):
     n = int(n if n is not None else cfg.values()["monte_carlo"]["scenarios"])
-    if n > MAX_SCENARIOS or n < 1:
-        raise GuardError(f"scenarios must be between 1 and {MAX_SCENARIOS}")
+    limit = max_scenarios()
+    if n > limit or n < 1:
+        raise GuardError(f"scenarios must be between 1 and {limit}")
     build_models(cfg.values(), study_area(cfg.values()))  # raises NotImplementedError for stub adapters
 
 
@@ -112,7 +122,7 @@ def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scena
     result = MonteCarloRunner(cfg, xy, gw, risk).run(n_scenarios=n_scenarios)
     out = {"results": result_dict(result, cfg, xy, gw), "notice": NOTICE, "trace": trace}
     if save:
-        out["run_id"] = save_run(result, cfg, xy, gw, out_dir=RESULTS_DIR, label=label)
+        out["run_id"] = save_run(result, cfg, xy, gw, out_dir=results_dir(), label=label)
     return out
 
 

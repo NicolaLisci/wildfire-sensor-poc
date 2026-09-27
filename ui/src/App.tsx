@@ -71,6 +71,8 @@ export function App() {
   }, [config, gateway]);
 
   useEffect(() => { place(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [maxScenarios, setMaxScenarios] = useState(100_000);
+  useEffect(() => { api.defaults().then((d) => d?.limits?.max_scenarios && setMaxScenarios(d.limits.max_scenarios)).catch(() => undefined); }, []);
 
   const moveStudyArea = (lat: number, lon: number, name: string) => {
     const next = { ...params, centerLat: lat, centerLon: lon, placeName: name };
@@ -234,7 +236,7 @@ export function App() {
             <>
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} />
+              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} />
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
                   {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}

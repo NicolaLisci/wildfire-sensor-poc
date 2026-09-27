@@ -1,0 +1,15 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: wildfire-network-simulator
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass  # deploy main only after GitHub checks pass
+    envVars:
+      - key: SIM_MAX_SCENARIOS
+        value: "20000"
+      - key: SIM_RESULTS_DIR
+        value: /tmp/results

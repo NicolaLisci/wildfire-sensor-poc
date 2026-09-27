@@ -1,0 +1,14 @@
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.remember
+.playwright-mcp
+ui/node_modules
+ui/dist
+ui/test-results
+ui/playwright-report
+simulation/results
+simulation/data/osm_cache
+docs
+data

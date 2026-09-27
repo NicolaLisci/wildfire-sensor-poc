@@ -33,6 +33,8 @@ make test         # pytest
 make run          # API on :8000 (serves built UI)
 make ui-install && make ui-build
 make fetch-osm    # refresh simulation/data/sibiri/osm_features.geojson
+cd ui && npm test -- --run          # UI unit tests (vitest, incl. i18n completeness)
+cd ui && npm run build && npm run e2e   # Playwright end-to-end against FastAPI + built UI
 python simulation/simulator.py --config simulation/configs/sibiri_v1.yaml --scenarios 1000
 ```
 
@@ -55,3 +57,8 @@ python simulation/simulator.py --config simulation/configs/sibiri_v1.yaml --scen
 8. Every fix leaves its test, seen failing first.
 9. Data files added under `data/` or `simulation/data/` reference a
    `source_id` from `docs/data-sources.md`.
+10. Every UI string goes through `t()`; `ui/src/i18n.test.ts` fails when an
+    Italian translation is missing.
+11. CI (`.github/workflows/ci.yml`) must be green before Render deploys
+    (`render.yaml`, `autoDeployTrigger: checksPass`). Validate workflow
+    edits with actionlint.
