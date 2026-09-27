@@ -19,7 +19,7 @@ Start with the cheapest useful sensing PoC, validate it with real data, then add
 ## Network design simulator (V1)
 
 [![ci](https://github.com/NicolaLisci/wildfire-sensor-poc/actions/workflows/ci.yml/badge.svg)](https://github.com/NicolaLisci/wildfire-sensor-poc/actions/workflows/ci.yml)
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/NicolaLisci/wildfire-sensor-poc)
+Live: https://wildfire-network-simulator-production.up.railway.app
 
 Interactive Monte Carlo simulator to size and place a wildfire sensor network anywhere in the world (default: Sibiri, Sardinia). Parametric models with declared provenance: results are comparative, not predictions.
 
@@ -30,7 +30,7 @@ make run            # http://localhost:8000
 
 Guide: [`docs/simulator-v1.md`](docs/simulator-v1.md) · design: [`docs/superpowers/specs/2026-09-27-simulator-v1-design.md`](docs/superpowers/specs/2026-09-27-simulator-v1-design.md)
 
-Deploy: `render.yaml` + `Dockerfile`. Render deploys `main` after the CI checks pass. The public image caps a run at 20 000 scenarios; saved runs live in `/tmp` and disappear on restart, so download the run JSON to keep it.
+Deploy: `Dockerfile` + `railway.json` on Railway, which deploys `main` after the CI checks pass. The public instance caps a run at 20 000 scenarios; saved runs live in `/tmp` and disappear on restart, so download the run JSON to keep it.
 
 ## Design principles
 1. Reuse validated academic hardware and algorithms where possible.

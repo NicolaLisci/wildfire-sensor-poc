@@ -59,6 +59,8 @@ python simulation/simulator.py --config simulation/configs/sibiri_v1.yaml --scen
    `source_id` from `docs/data-sources.md`.
 10. Every UI string goes through `t()`; `ui/src/i18n.test.ts` fails when an
     Italian translation is missing.
-11. CI (`.github/workflows/ci.yml`) must be green before Render deploys
-    (`render.yaml`, `autoDeployTrigger: checksPass`). Validate workflow
-    edits with actionlint.
+11. CI (`.github/workflows/ci.yml`) must be green before Railway deploys
+    (`railway.json`, service set to wait for CI). Validate workflow edits
+    with actionlint. The Railway CLI is linked to project
+    `artistic-connection`; config-as-code is deprecated after 2026-12-01
+    (`railway config migrate`).
