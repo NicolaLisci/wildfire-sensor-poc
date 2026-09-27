@@ -484,10 +484,31 @@ detection:
     source: cells below this P(detection<target) are coverage gaps
     note: ''
 monte_carlo:
+  mode:
+    value: fixed
+    provenance: assumed
+    source: fixed | adaptive (stop when the CI of the end-to-end alert metric is narrow
+      enough)
+    note: ''
   scenarios:
     value: 10000
     provenance: assumed
-    source: ''
+    source: scenario count in fixed mode
+    note: ''
+  min_scenarios:
+    value: 500
+    provenance: assumed
+    source: 'adaptive: first stage; stages double'
+    note: ''
+  max_scenarios:
+    value: 20000
+    provenance: assumed
+    source: 'adaptive: hard cap'
+    note: ''
+  target_half_width:
+    value: 0.02
+    provenance: assumed
+    source: 'adaptive: stop when the CI half-width is at or below this'
     note: ''
   chunk_size:
     value: 500

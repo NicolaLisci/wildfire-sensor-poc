@@ -37,3 +37,15 @@ def make_scenarios(cfg_values: dict, area, risk_layer, n: int, rng: np.random.Ge
     x, y = ignition.sample(n, rng)
     w = weather.sample(n, rng)
     return ScenarioBatch(x, y, w["wind_dir_deg"], w["wind_speed_ms"], w["temperature_c"], w["rh_pct"])
+
+
+def make_scenarios_blocked(cfg_values: dict, area, risk_layer, n: int, seed: int, stream: int = 0) -> ScenarioBatch:
+    """Scenarios drawn block by block (BLOCK scenarios per stream): scenario i
+    is the same whatever n, so a run of N is a prefix of a longer run."""
+    from simulation.core.noise import BLOCK
+
+    parts = []
+    for b in range((n + BLOCK - 1) // BLOCK):
+        rng = np.random.default_rng([int(seed), int(stream), 0x5CE9A, b])
+        parts.append(make_scenarios(cfg_values, area, risk_layer, BLOCK, rng))
+    return ScenarioBatch(*(np.concatenate([getattr(p, f) for p in parts])[:n] for f in ScenarioBatch.__dataclass_fields__))

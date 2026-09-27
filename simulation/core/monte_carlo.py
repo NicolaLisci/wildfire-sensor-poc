@@ -52,21 +52,38 @@ class MonteCarloRunner:
 
     def run(self, progress=None, n_scenarios: int | None = None) -> RunResult:
         v = self.v
-        from simulation.core.noise import BLOCK, NoiseSource, scenario_rng
+        from simulation.core.noise import BLOCK, NoiseSource
+        from simulation.core.scenario import make_scenarios_blocked
+        from simulation.core.stats import half_width, mean_ci
 
-        n = int(n_scenarios or v["monte_carlo"]["scenarios"])
+        mc = v["monte_carlo"]
+        adaptive = mc.get("mode", "fixed") == "adaptive" and n_scenarios is None
+        if adaptive:
+            n_min = max(BLOCK, int(mc["min_scenarios"]) // BLOCK * BLOCK)
+            n = max(n_min, int(mc["max_scenarios"]))
+            checkpoints = []
+            c = n_min
+            while c < n:
+                checkpoints.append(c)
+                c *= 2
+            checkpoints.append(n)
+        else:
+            n = int(n_scenarios or mc["scenarios"])
+            checkpoints = [n]
         # chunks are whole noise blocks so that results do not depend on the chunk size
         chunk = max(BLOCK, int(v["monte_carlo"]["chunk_size"]) // BLOCK * BLOCK)
         seed = int(v["seed"])
-        all_scen = make_scenarios(v, self.area, self.risk, n, scenario_rng(seed, 0))
+        all_scen = make_scenarios_blocked(v, self.area, self.risk, n, seed, 0)
         noise = NoiseSource(seed, stream=1)
         pdr = self.models.radio.delivery_probability(self.nodes, self.gateway) if len(self.nodes) else np.zeros(0)
         target_s = float(v["detection"]["target_minutes"]) * 60.0
 
         t_first, node_first, conf, p_alert, p_alert_target, ix, iy = ([] for _ in range(7))
         done = 0
+        stop_reason, achieved = None, None
+        next_cp = 0
         while done < n:
-            m = min(chunk, n - done)
+            m = min(chunk, n - done, checkpoints[next_cp] - done)
             batch = all_scen.subset(slice(done, done + m))
             det, c = detection_matrix(v, self.models, batch, self.nodes, noise, scen0=done)
             if det.shape[1]:
@@ -88,10 +105,22 @@ class MonteCarloRunner:
             done += m
             if progress:
                 progress(done, n)
+            if done >= checkpoints[next_cp]:
+                if adaptive:
+                    achieved = half_width(mean_ci(np.concatenate(p_alert_target), float(mc.get("confidence", 0.95))))
+                    if achieved <= float(mc["target_half_width"]):
+                        stop_reason = "precision reached"
+                        break
+                next_cp = min(next_cp + 1, len(checkpoints) - 1)
+        if adaptive and stop_reason is None:
+            stop_reason = "maximum scenarios"
 
         tf = np.concatenate(t_first)
         nf = np.concatenate(node_first)
-        return self._aggregate(tf, nf, np.concatenate(conf), np.concatenate(p_alert), np.concatenate(p_alert_target), np.concatenate(ix), np.concatenate(iy), pdr)
+        result = self._aggregate(tf, nf, np.concatenate(conf), np.concatenate(p_alert), np.concatenate(p_alert_target), np.concatenate(ix), np.concatenate(iy), pdr)
+        if adaptive:
+            result.metrics["adaptive"] = {"stopped_at": int(done), "target_half_width": float(mc["target_half_width"]), "achieved_half_width": float(achieved), "reason": stop_reason, "max_scenarios": int(n), "metric": "p_alert_within_target"}
+        return result
 
     def _aggregate(self, tf, nf, conf_node, p_alert, p_alert_target, ix, iy, pdr) -> RunResult:
         v = self.v

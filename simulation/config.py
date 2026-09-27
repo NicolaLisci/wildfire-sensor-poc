@@ -183,7 +183,11 @@ class Detection(Section):
 
 
 class MonteCarlo(Section):
-    scenarios: Param = P(10000, "assumed", "")
+    mode: Param = P("fixed", "assumed", "fixed | adaptive (stop when the CI of the end-to-end alert metric is narrow enough)")
+    scenarios: Param = P(10000, "assumed", "scenario count in fixed mode")
+    min_scenarios: Param = P(500, "assumed", "adaptive: first stage; stages double")
+    max_scenarios: Param = P(20000, "assumed", "adaptive: hard cap")
+    target_half_width: Param = P(0.02, "assumed", "adaptive: stop when the CI half-width is at or below this")
     chunk_size: Param = P(500, "assumed", "scenarios per NumPy chunk")
     keep_ignitions: Param = P(2000, "assumed", "ignition points kept for display")
     confidence: Param = P(0.95, "assumed", "confidence level of reported intervals")

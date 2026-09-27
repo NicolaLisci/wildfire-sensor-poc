@@ -111,7 +111,10 @@ def to_latlon(cfg: SimConfig, xy: np.ndarray) -> list[list[float]]:
 
 
 def _check(cfg: SimConfig, n: int | None = None):
-    n = int(n if n is not None else cfg.values()["monte_carlo"]["scenarios"])
+    mc = cfg.values()["monte_carlo"]
+    if n is None and mc.get("mode") == "adaptive":
+        n = int(mc["max_scenarios"])
+    n = int(n if n is not None else mc["scenarios"])
     limit = max_scenarios()
     if n > limit or n < 1:
         raise GuardError(f"scenarios must be between 1 and {limit}")
