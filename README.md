@@ -8,6 +8,9 @@ Start with the cheapest useful sensing PoC, validate it with real data, then add
 **PoC v0:** ESP32-S3 + Bosch BME688 + Plantower PMS5003.
 
 ## Repository
+
+- `docs/multimodal-network-vision.md` — long-term fixed + mobile + UAV architecture
+- `docs/multimodal-network-references.md` — research supporting the multimodal architecture
 - `docs/sardinia-wildfire-baseline.md` — wildfire problem analysis for Sardinia
 - `data/sardinia-wildfires.csv` — initial normalized dataset
 - more research / hardware notes will be added as the PoC evolves
