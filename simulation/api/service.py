@@ -121,6 +121,23 @@ def _check(cfg: SimConfig, n: int | None = None):
     build_models(cfg.values(), study_area(cfg.values()))  # raises NotImplementedError for stub adapters
 
 
+def main_risks(cfg: SimConfig) -> list[dict]:
+    """Assumptions and model limits that most weaken the conclusion (keys are translated in the UI)."""
+    r = cfg.resolved()
+    out = []
+    if r["sensors"]["pms"]["gain"]["provenance"] != "measured" or r["sensors"]["pms"]["noise_sigma_ug_m3"]["provenance"] != "measured":
+        out.append({"key": "sensor_not_calibrated"})
+    if r["plume"]["ground_fraction"]["provenance"] != "measured":
+        out.append({"key": "ground_fraction_assumed"})
+    if r["weather"]["model"]["value"] == "monte_carlo" and r["weather"]["wind_dir_dist"]["provenance"] == "assumed":
+        out.append({"key": "weather_not_local"})
+    if r["weather"]["model"]["value"] == "fixed":
+        out.append({"key": "single_weather"})
+    if r["radio"]["model"]["value"] == "simple_lora":
+        out.append({"key": "radio_flat_terrain"})
+    return out
+
+
 def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None, progress=None) -> dict:
     cfg = make_config(partial)
     _check(cfg, n_scenarios)
@@ -130,7 +147,7 @@ def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scena
     risk = risk_layer_for(cfg) if v["ignition"]["model"] == "risk_based" else None
     cb = (lambda done, n: progress({"phase": "montecarlo", "done": done, "total": n})) if progress else None
     result = MonteCarloRunner(cfg, xy, gw, risk).run(progress=cb, n_scenarios=n_scenarios)
-    out = {"results": result_dict(result, cfg, xy, gw), "notice": NOTICE, "trace": trace}
+    out = {"results": {**result_dict(result, cfg, xy, gw), "risks": main_risks(cfg)}, "notice": NOTICE, "trace": trace}
     if save:
         out["run_id"] = save_run(result, cfg, xy, gw, out_dir=results_dir(), label=label)
     return out
