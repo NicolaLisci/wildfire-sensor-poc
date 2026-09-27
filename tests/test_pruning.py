@@ -15,6 +15,7 @@ CASES = [
     {"monte_carlo": {"scenarios": 600}, "weather": {"model": "monte_carlo"}, "area": {"radius_m": 3000}, "placement": {"node_count": 60}},
     {"monte_carlo": {"scenarios": 400}, "weather": {"model": "monte_carlo"}, "sensors": {"node_type": "pms5003", "fusion": {"persistence_samples": 1}}},
     {"monte_carlo": {"scenarios": 400}, "sensors": {"node_type": "bme688"}, "weather": {"wind_speed_ms": 0.2}},
+    {"monte_carlo": {"scenarios": 400}, "fire": {"fuel_model": "landcover", "slope_effect": True}, "radio": {"model": "terrain_lora"}, "weather": {"model": "era5"}, "area": {"radius_m": 2500}, "placement": {"node_count": 50}},
 ]
 
 

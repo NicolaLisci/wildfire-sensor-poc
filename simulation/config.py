@@ -59,6 +59,7 @@ class Area(Section):
 
 
 class RiskWeights(Section):
+    fire: Param = P(0.5, "assumed", "kernel weight around past burnt areas (EFFIS)")
     road: Param = P(1.0, "assumed", "ignition risk kernel weight near roads/tracks")
     building: Param = P(1.0, "assumed", "kernel weight near buildings / human activity")
     agri: Param = P(0.5, "assumed", "kernel weight in agricultural land")
@@ -66,6 +67,7 @@ class RiskWeights(Section):
 
 
 class RiskScales(Section):
+    fire: Param = P(2000.0, "assumed", "kernel length scale around past burnt areas, metres")
     road: Param = P(150.0, "assumed", "kernel length scale, metres")
     building: Param = P(150.0, "assumed", "kernel length scale, metres")
     agri: Param = P(200.0, "assumed", "kernel length scale, metres")
@@ -73,6 +75,7 @@ class RiskScales(Section):
 
 class Ignition(Section):
     model: Param = P("uniform", "assumed", "uniform | risk_based")
+    fire_history: Param = P(False, "assumed", "add EFFIS burnt areas to the risk layer (kernel)")
     risk_weights: RiskWeights = RiskWeights()
     risk_scales: RiskScales = RiskScales()
 
@@ -98,6 +101,11 @@ class Fire(Section):
     ef_pm25_g_per_kg: Param = P(12.0, "literature", "Urbanski 2014, For. Ecol. Manage. 317:51-60, temperate forest PM2.5 EF 10-20 g/kg")
     burn_time_s: Param = P(600.0, "assumed", "residence time of the flaming front")
     max_area_m2: Param = P(20000.0, "assumed", "cap: early-detection horizon, 2 ha")
+    fuel_model: Param = P("uniform", "assumed", "uniform | landcover (ESA WorldCover classes set spread and burnable land)")
+    fuel_ros_factor: Param = P({"grassland": 1.6, "shrubland": 1.2, "tree_cover": 0.6, "cropland": 1.0, "herbaceous_wetland": 0.8, "mangroves": 0.4,
+                                "built_up": 0.0, "bare": 0.0, "water": 0.0, "snow_ice": 0.0, "moss_lichen": 0.0}, "assumed",
+                               "relative surface-fire spread by land-cover class; 0 = not burnable; indicative, to be replaced by local fuel data")
+    slope_effect: Param = P(False, "assumed", "multiply spread by the FBP slope factor at the ignition (needs the DEM)")
 
 
 class Plume(Section):
@@ -159,7 +167,10 @@ class Sensors(Section):
 
 
 class Radio(Section):
-    model: Param = P("simple_lora", "assumed", "simple_lora | ns3")
+    model: Param = P("simple_lora", "assumed", "simple_lora | terrain_lora (Copernicus DEM diffraction) | ns3")
+    node_antenna_m: Param = P(2.0, "assumed", "node antenna height above ground")
+    gateway_antenna_m: Param = P(6.0, "assumed", "gateway antenna height above ground")
+    frequency_mhz: Param = P(868.0, "literature", "EU868 band")
     tx_power_dbm: Param = SX1262_DEFAULTS["tx_power_dbm"]
     antenna_gain_tx_dbi: Param = SX1262_DEFAULTS["antenna_gain_tx_dbi"]
     antenna_gain_rx_dbi: Param = SX1262_DEFAULTS["antenna_gain_rx_dbi"]

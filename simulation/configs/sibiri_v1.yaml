@@ -40,7 +40,17 @@ ignition:
     provenance: assumed
     source: uniform | risk_based
     note: ''
+  fire_history:
+    value: false
+    provenance: assumed
+    source: add EFFIS burnt areas to the risk layer (kernel)
+    note: ''
   risk_weights:
+    fire:
+      value: 0.5
+      provenance: assumed
+      source: kernel weight around past burnt areas (EFFIS)
+      note: ''
     road:
       value: 1.0
       provenance: assumed
@@ -62,6 +72,11 @@ ignition:
       source: uniform background risk
       note: ''
   risk_scales:
+    fire:
+      value: 2000.0
+      provenance: assumed
+      source: kernel length scale around past burnt areas, metres
+      note: ''
     road:
       value: 150.0
       provenance: assumed
@@ -191,6 +206,33 @@ fire:
     value: 20000.0
     provenance: assumed
     source: 'cap: early-detection horizon, 2 ha'
+    note: ''
+  fuel_model:
+    value: uniform
+    provenance: assumed
+    source: uniform | landcover (ESA WorldCover classes set spread and burnable land)
+    note: ''
+  fuel_ros_factor:
+    value:
+      grassland: 1.6
+      shrubland: 1.2
+      tree_cover: 0.6
+      cropland: 1.0
+      herbaceous_wetland: 0.8
+      mangroves: 0.4
+      built_up: 0.0
+      bare: 0.0
+      water: 0.0
+      snow_ice: 0.0
+      moss_lichen: 0.0
+    provenance: assumed
+    source: relative surface-fire spread by land-cover class; 0 = not burnable; indicative,
+      to be replaced by local fuel data
+    note: ''
+  slope_effect:
+    value: false
+    provenance: assumed
+    source: multiply spread by the FBP slope factor at the ignition (needs the DEM)
     note: ''
 plume:
   model:
@@ -398,7 +440,22 @@ radio:
   model:
     value: simple_lora
     provenance: assumed
-    source: simple_lora | ns3
+    source: simple_lora | terrain_lora (Copernicus DEM diffraction) | ns3
+    note: ''
+  node_antenna_m:
+    value: 2.0
+    provenance: assumed
+    source: node antenna height above ground
+    note: ''
+  gateway_antenna_m:
+    value: 6.0
+    provenance: assumed
+    source: gateway antenna height above ground
+    note: ''
+  frequency_mhz:
+    value: 868.0
+    provenance: literature
+    source: EU868 band
     note: ''
   tx_power_dbm:
     value: 14.0

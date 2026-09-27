@@ -156,16 +156,19 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
     v = cfg.values()
     o = v["placement"]["optimized"]
     target_s = float(v["detection"]["target_minutes"]) * 60.0
+    from simulation.core.factory import build_site
+
+    site = build_site(v, area)
     cand = candidate_lattice(area.radius_m, float(o["candidate_spacing_m"]), int(o.get("max_candidates", 600)))
     n_train, n_val = optimizer_batches(int(o["batch_scenarios"]), int(o["validation_scenarios"]))
-    models = build_models(v, area, risk_layer)
+    models = build_models(v, area, risk_layer, site)
 
     from simulation.core.noise import NoiseSource, scenario_rng
 
     seed = int(v["seed"])
 
     def hits(n_scen, stream, phase):
-        batch = make_scenarios(v, area, risk_layer, n_scen, scenario_rng(seed, stream))
+        batch = make_scenarios(v, area, risk_layer, n_scen, scenario_rng(seed, stream), site=site)
         noise = NoiseSource(seed, stream=stream + 100)
         out = np.empty((batch.n, len(cand)), dtype=bool)
         step = 16

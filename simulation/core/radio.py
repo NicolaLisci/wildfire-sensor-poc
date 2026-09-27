@@ -46,6 +46,49 @@ class SimpleLoRaLink:
         return 1.0 - (1.0 - p1) ** self.retries
 
 
+def knife_edge_loss_db(nu: np.ndarray) -> np.ndarray:
+    """Single knife-edge diffraction loss, ITU-R P.526 approximation (0 dB for nu <= -0.78)."""
+    nu = np.asarray(nu, dtype=float)
+    j = 6.9 + 20.0 * np.log10(np.sqrt((nu - 0.1) ** 2 + 1.0) + nu - 0.1)
+    return np.where(nu > -0.78, j, 0.0)
+
+
+class TerrainLoRaLink(SimpleLoRaLink):
+    """Log-distance link plus the diffraction loss of the dominant terrain
+    obstacle on a 64-point profile (4/3 Earth radius)."""
+
+    C = 299_792_458.0
+    EARTH_R = 6_371_000.0 * 4.0 / 3.0
+
+    def __init__(self, dem, node_antenna_m=2.0, gateway_antenna_m=6.0, frequency_mhz=868.0, samples=64, **kw):
+        super().__init__(**kw)
+        self.dem, self.h_node, self.h_gw = dem, float(node_antenna_m), float(gateway_antenna_m)
+        self.lam = self.C / (float(frequency_mhz) * 1e6)
+        self.samples = int(samples)
+
+    def diffraction_db(self, nodes_xy, gateway_xy) -> np.ndarray:
+        m = nodes_xy.shape[0]
+        f = np.linspace(0.0, 1.0, self.samples)[1:-1]  # interior points
+        px = gateway_xy[0] + (nodes_xy[:, 0:1] - gateway_xy[0]) * f
+        py = gateway_xy[1] + (nodes_xy[:, 1:2] - gateway_xy[1]) * f
+        terrain = self.dem.sample(px.ravel(), py.ravel()).reshape(m, -1)
+        g0 = self.dem.sample(np.array([gateway_xy[0]]), np.array([gateway_xy[1]]))[0] + self.h_gw
+        n1 = self.dem.sample(nodes_xy[:, 0], nodes_xy[:, 1]) + self.h_node
+        d = np.maximum(np.hypot(nodes_xy[:, 0] - gateway_xy[0], nodes_xy[:, 1] - gateway_xy[1]), 1.0)[:, None]
+        d1, d2 = f * d, (1.0 - f) * d
+        line = g0 + (n1[:, None] - g0) * f
+        bulge = d1 * d2 / (2.0 * self.EARTH_R)
+        h = terrain + bulge - line  # obstacle height above the direct ray
+        nu = h * np.sqrt(2.0 * d / (self.lam * d1 * d2))
+        return knife_edge_loss_db(nu.max(axis=1))
+
+    def delivery_probability(self, nodes_xy, gateway_xy):
+        d = np.hypot(nodes_xy[:, 0] - gateway_xy[0], nodes_xy[:, 1] - gateway_xy[1])
+        margin = self.margin(d) - self.diffraction_db(nodes_xy, gateway_xy)
+        p1 = norm.cdf(margin / max(self.sigma, 1e-9))
+        return 1.0 - (1.0 - p1) ** self.retries
+
+
 class Ns3LoRaAdapter:
     """Future: ns-3 + signetlabdei/lorawan module."""
 
@@ -53,11 +96,15 @@ class Ns3LoRaAdapter:
         raise NotImplementedError("Ns3LoRaAdapter: not implemented in V1")
 
 
-def build_radio(cfg_values: dict) -> RadioModel:
+def build_radio(cfg_values: dict, site=None) -> RadioModel:
     r = cfg_values["radio"]
     m = r.get("model", "simple_lora")
     if m == "simple_lora":
         return SimpleLoRaLink(**r)
+    if m == "terrain_lora":
+        if site is None or site.dem is None:
+            raise ValueError("terrain_lora needs the terrain model (DEM) of the study area")
+        return TerrainLoRaLink(site.dem, **r)
     if m == "ns3":
         raise NotImplementedError("Ns3LoRaAdapter: not implemented in V1")
     raise ValueError(f"unknown radio model: {m}")

@@ -23,22 +23,28 @@ class SimpleSpreadModel:
         self.ros, self.fuel, self.ef = float(ros_ms), float(fuel_load_kg_m2), float(ef_pm25_g_per_kg)
         self.burn, self.max_area = float(burn_time_s), float(max_area_m2)
 
-    def area_m2(self, t: np.ndarray) -> np.ndarray:
-        return np.minimum(np.pi * (self.ros * np.asarray(t, dtype=float)) ** 2, self.max_area)
+    def _ros(self, batch=None):
+        f = getattr(batch, "ros_factor", None) if batch is not None else None
+        return self.ros if f is None else self.ros * np.asarray(f, dtype=float)[:, None]
 
-    def radius_m(self, t: np.ndarray) -> np.ndarray:
-        return np.sqrt(self.area_m2(t) / np.pi)
+    def area_m2(self, t: np.ndarray, batch=None) -> np.ndarray:
+        return np.minimum(np.pi * (self._ros(batch) * np.asarray(t, dtype=float)) ** 2, self.max_area)
+
+    def radius_m(self, t: np.ndarray, batch=None) -> np.ndarray:
+        return np.sqrt(self.area_m2(t, batch) / np.pi)
 
     def emission_rate(self, t, batch):
         t = np.asarray(t, dtype=float)
-        growing = np.pi * (self.ros * t) ** 2 < self.max_area
+        ros = self._ros(batch)
+        r_max = np.sqrt(self.max_area / np.pi)
+        growing = ros * t < r_max
         # front perimeter * ROS * fuel load = kg/s burned; * EF (g/kg) -> µg/s
-        q_front = 2.0 * np.pi * self.radius_m(t) * self.ros * self.fuel * self.ef * 1e6
+        q_front = 2.0 * np.pi * np.minimum(ros * t, r_max) * ros * self.fuel * self.ef * 1e6
         # after the cap the fire burns out over burn_time_s (linear decay)
-        t_cap = np.sqrt(self.max_area / np.pi) / self.ros
+        t_cap = r_max / ros
         decay = np.clip(1.0 - (t - t_cap) / self.burn, 0.0, 1.0)
-        q = np.where(growing, q_front, 2.0 * np.pi * np.sqrt(self.max_area / np.pi) * self.ros * self.fuel * self.ef * 1e6 * decay)
-        return np.broadcast_to(q, (batch.n, q.shape[0]))
+        q = np.where(growing, q_front, 2.0 * np.pi * r_max * ros * self.fuel * self.ef * 1e6 * decay)
+        return np.broadcast_to(q, (batch.n, q.shape[-1]))
 
 
 class _NotInV1:

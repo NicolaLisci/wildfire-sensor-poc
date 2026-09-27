@@ -73,9 +73,16 @@ def geocode(q: str, lang: str = "en") -> list[dict]:
 
 def risk_layer_for(cfg: SimConfig):
     v = cfg.values()
-    key = (v["area"]["center_lat"], v["area"]["center_lon"], v["area"]["radius_m"], v["area"]["risk_cell_m"], repr(v["ignition"]["risk_weights"]), repr(v["ignition"]["risk_scales"]))
+    fh = bool(v["ignition"].get("fire_history"))
+    key = (v["area"]["center_lat"], v["area"]["center_lon"], v["area"]["radius_m"], v["area"]["risk_cell_m"], repr(v["ignition"]["risk_weights"]), repr(v["ignition"]["risk_scales"]), fh)
     if key not in _RISK_CACHE:
-        _RISK_CACHE[key] = build_risk_layer(study_area(v), v)
+        area = study_area(v)
+        fires = None
+        if fh:
+            from simulation.core.site import fire_history
+
+            fires = fire_history(area)[0]
+        _RISK_CACHE[key] = build_risk_layer(area, v, fires=fires)
     return _RISK_CACHE[key]
 
 
@@ -131,7 +138,30 @@ def _check(cfg: SimConfig, n: int | None = None):
     limit = max_scenarios()
     if n > limit or n < 1:
         raise GuardError(f"scenarios must be between 1 and {limit}")
-    build_models(cfg.values(), study_area(cfg.values()))  # raises NotImplementedError for stub adapters
+    from simulation.core.fire import build_fire
+    from simulation.core.plume import build_smoke
+
+    v = cfg.values()
+    build_fire(v), build_smoke(v)  # raise NotImplementedError for stub adapters
+    if v["radio"]["model"] == "ns3":
+        raise NotImplementedError("Ns3LoRaAdapter: not implemented in V1")
+
+
+def data_sources(cfg: SimConfig, site=None, risk=None) -> list[dict]:
+    """External datasets behind a run, with their versions (spec: copernicus-data §Behaviour)."""
+    v = cfg.values()
+    out = []
+    if v["weather"]["model"] == "era5":
+        from simulation.core.era5 import find_climatology
+
+        m = find_climatology(float(v["area"]["center_lat"]), float(v["area"]["center_lon"]))
+        if m:
+            out.append({k: m[k] for k in ("source_id", "grid_lat", "grid_lon", "period", "fetched", "distance_km") if k in m})
+    if site is not None:
+        out.extend(site.sources.values())
+    if risk is not None and getattr(risk, "provenance", ""):
+        out.append({"source_id": "OSM-OVERPASS" if "OSM" in risk.provenance else "assumed", "detail": risk.provenance})
+    return out
 
 
 def main_risks(cfg: SimConfig) -> list[dict]:
@@ -148,6 +178,8 @@ def main_risks(cfg: SimConfig) -> list[dict]:
         out.append({"key": "single_weather"})
     if r["radio"]["model"]["value"] == "simple_lora":
         out.append({"key": "radio_flat_terrain"})
+    if r["fire"]["fuel_model"]["value"] == "uniform":
+        out.append({"key": "vegetation_uniform"})
     return out
 
 
@@ -159,8 +191,9 @@ def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scena
     xy, trace = nodes_xy(cfg, nodes, gateway)
     risk = risk_layer_for(cfg) if v["ignition"]["model"] == "risk_based" else None
     cb = (lambda done, n: progress({"phase": "montecarlo", "done": done, "total": n})) if progress else None
-    result = MonteCarloRunner(cfg, xy, gw, risk).run(progress=cb, n_scenarios=n_scenarios)
-    out = {"results": {**result_dict(result, cfg, xy, gw), "risks": main_risks(cfg)}, "notice": NOTICE, "trace": trace}
+    runner = MonteCarloRunner(cfg, xy, gw, risk)
+    result = runner.run(progress=cb, n_scenarios=n_scenarios)
+    out = {"results": {**result_dict(result, cfg, xy, gw), "risks": main_risks(cfg), "data_sources": data_sources(cfg, runner.site, runner.risk)}, "notice": NOTICE, "trace": trace}
     if save:
         out["run_id"] = save_run(result, cfg, xy, gw, out_dir=results_dir(), label=label)
     return out
@@ -250,7 +283,9 @@ def radio_grid(partial, gateway=None, cell_m=50.0) -> dict:
     cfg = make_config(partial)
     v = cfg.values()
     area = study_area(v)
-    models = build_models(v, area)
+    from simulation.core.factory import build_site
+
+    models = build_models(v, area, None, build_site(v, area))
     r = area.radius_m
     xs = np.arange(-r + cell_m / 2.0, r, cell_m)
     gx, gy = np.meshgrid(xs, xs)

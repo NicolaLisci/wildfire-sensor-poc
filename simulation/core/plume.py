@@ -62,7 +62,8 @@ class ParametricPlumeModel:
         q = fire.emission_rate(t, batch)[:, None, :]  # [n, 1, k]
 
         q = q * self.ground_fraction
-        sigma0 = _fire_radius(fire, t)[None, None, :] / 2.0  # area source
+        r_f = _fire_radius(fire, t, batch)
+        sigma0 = (r_f[:, None, :] if r_f.ndim == 2 else r_f[None, None, :]) / 2.0  # area source
 
         s_pos = np.maximum(s, self.floor)[:, :, None]
         sy = np.sqrt(self._sy(s_pos) ** 2 + sigma0**2)
@@ -81,9 +82,10 @@ class ParametricPlumeModel:
         return w_adv * adv + w_dif * dif
 
 
-def _fire_radius(fire, t):
+def _fire_radius(fire, t, batch=None):
     if hasattr(fire, "radius_m"):
-        return fire.radius_m(t)
+        r = fire.radius_m(t, batch)
+        return np.broadcast_to(r, (batch.n, r.shape[-1])) if (batch is not None and r.ndim == 2) else r
     return np.zeros_like(np.asarray(t, dtype=float))
 
 

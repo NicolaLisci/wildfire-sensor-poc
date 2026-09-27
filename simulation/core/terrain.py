@@ -63,7 +63,7 @@ class RiskLayer:
         gx, gy = np.meshgrid(xs, ys)
         pts = np.column_stack([gx.ravel(), gy.ravel()])
         acc = np.full(pts.shape[0], float(weights.get("background", 0.0)))
-        for kind in ("road", "building", "agri"):
+        for kind in ("road", "building", "agri", "fire"):
             w = float(weights.get(kind, 0.0))
             if w <= 0:
                 continue
@@ -176,7 +176,7 @@ def osm_geojson_for(area: StudyArea, fetch=None) -> tuple[str | None, str]:
     return cached, ""
 
 
-def build_risk_layer(area: StudyArea, cfg_values: dict, data_dir: str | None = None, rng: np.random.Generator | None = None, fetch=None) -> RiskLayer:
+def build_risk_layer(area: StudyArea, cfg_values: dict, data_dir: str | None = None, rng: np.random.Generator | None = None, fetch=None, fires: list | None = None) -> RiskLayer:
     """Risk raster from OSM features (bundled, cached or downloaded), synthetic otherwise.
 
     ``data_dir`` forces a directory holding ``osm_features.geojson`` (tests);
@@ -191,11 +191,17 @@ def build_risk_layer(area: StudyArea, cfg_values: dict, data_dir: str | None = N
         path, reason = (path, "") if os.path.exists(path) else (None, "no OSM file in data_dir")
     else:
         path, reason = osm_geojson_for(area, fetch)
+    fire_feats = []
+    for fz in fires or []:
+        for ring in fz["rings"]:
+            lon = np.array([c[0] for c in ring]); lat = np.array([c[1] for c in ring])
+            x, y = area.frame.to_xy(lat, lon)
+            fire_feats.append(("fire", np.column_stack([np.atleast_1d(x), np.atleast_1d(y)])))
     if path:
-        feats = load_osm_features(path, area.frame)
+        feats = load_osm_features(path, area.frame) + fire_feats
         if feats:
             layer = RiskLayer.from_features(area, feats, weights, scales, cell)
-            layer.provenance = "OpenStreetMap features (" + str(osm_provenance(path).get("source_id", "OSM")) + ")"
+            layer.provenance = "OpenStreetMap features (" + str(osm_provenance(path).get("source_id", "OSM")) + ")" + (" + EFFIS burnt areas" if fire_feats else "")
             return layer
         reason = "no roads, buildings or farmland in OSM for this area"
     layer = RiskLayer.synthetic(area, rng or np.random.default_rng(0), cell, weights, scales)

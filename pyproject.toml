@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "pydantic>=2.6",
+    "rasterio>=1.4",  # Copernicus DEM and ESA WorldCover windows (cloud-optimised GeoTIFF)
 ]
 
 [project.optional-dependencies]

@@ -48,7 +48,10 @@ class MonteCarloRunner:
         self.risk = risk_layer
         if self.risk is None and self.v["ignition"]["model"] == "risk_based":
             self.risk = build_risk_layer(self.area, self.v)
-        self.models = build_models(self.v, self.area, self.risk)
+        from simulation.core.factory import build_site
+
+        self.site = build_site(self.v, self.area)
+        self.models = build_models(self.v, self.area, self.risk, self.site)
 
     def run(self, progress=None, n_scenarios: int | None = None) -> RunResult:
         v = self.v
@@ -73,7 +76,7 @@ class MonteCarloRunner:
         # chunks are whole noise blocks so that results do not depend on the chunk size
         chunk = max(BLOCK, int(v["monte_carlo"]["chunk_size"]) // BLOCK * BLOCK)
         seed = int(v["seed"])
-        all_scen = make_scenarios_blocked(v, self.area, self.risk, n, seed, 0)
+        all_scen = make_scenarios_blocked(v, self.area, self.risk, n, seed, 0, site=self.site)
         noise = NoiseSource(seed, stream=1)
         pdr = self.models.radio.delivery_probability(self.nodes, self.gateway) if len(self.nodes) else np.zeros(0)
         target_s = float(v["detection"]["target_minutes"]) * 60.0

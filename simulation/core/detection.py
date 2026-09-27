@@ -53,7 +53,7 @@ def score_upper_bound(cfg_values: dict, models, batch, nodes_xy: np.ndarray) -> 
         return np.full((n, m), np.inf)  # unknown model: never skip
     t = models.t
     q_max = models.fire.emission_rate(t, batch).max(axis=1)[:, None] * smoke.ground_fraction  # [n,1]
-    r_fire = float(models.fire.radius_m(t).max()) if hasattr(models.fire, "radius_m") else np.inf
+    r_fire = float(np.max(models.fire.radius_m(t, batch))) if hasattr(models.fire, "radius_m") else np.inf
     adv, dif_possible, w_adv, w_dif = advective_bound_terms(smoke, batch, nodes_xy, float(t[-1]), r_fire)
     c_max = q_max * w_adv * adv
     c_max = np.where(dif_possible, np.inf, c_max)  # the puff is not bounded tightly: keep those pairs
@@ -106,7 +106,7 @@ def _pairwise(cfg_values, models, batch, nodes_xy, noise, scen0, ids, keep, det,
     step = max(1, cell_budget() // k)
     for a in range(0, len(si), step):
         s_idx, n_idx = si[a:a + step], ni[a:a + step]
-        sub = ScenarioBatch(*(getattr(batch, fld)[s_idx] for fld in batch.__dataclass_fields__))
+        sub = batch.subset(s_idx)
         conc = models.smoke.concentration(sub, nodes_xy[n_idx][:, None, :], models.t, models.fire)  # [P,1,k]
         rd = models.sensor.readings(conc, models.t, PairNoise(noise, scen0 + s_idx, ids[n_idx]), full=False)
         del conc

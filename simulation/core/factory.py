@@ -26,8 +26,31 @@ def time_grid(cfg_values: dict) -> np.ndarray:
     return np.arange(0.0, float(d["horizon_s"]) + 1e-9, float(d["dt_s"]))
 
 
-def build_models(cfg_values: dict, area: StudyArea, risk_layer=None) -> Models:
-    return Models(build_fire(cfg_values), build_smoke(cfg_values), build_sensor(cfg_values), build_radio(cfg_values), time_grid(cfg_values))
+def build_models(cfg_values: dict, area: StudyArea, risk_layer=None, site=None) -> Models:
+    return Models(build_fire(cfg_values), build_smoke(cfg_values), build_sensor(cfg_values), build_radio(cfg_values, site), time_grid(cfg_values))
+
+
+def needs_site(cfg_values: dict) -> dict:
+    f, r, i = cfg_values["fire"], cfg_values["radio"], cfg_values["ignition"]
+    return {"dem": bool(f.get("slope_effect")) or r.get("model") == "terrain_lora", "landcover": f.get("fuel_model") == "landcover", "fires": bool(i.get("fire_history"))}
+
+
+def build_site(cfg_values: dict, area: StudyArea):
+    """Territory layers the configuration asks for (downloaded once, then cached)."""
+    from simulation.core import site as S
+
+    need = needs_site(cfg_values)
+    out = S.Site()
+    if need["dem"]:
+        out.dem = S.dem_layer(area)
+        out.sources["dem"] = {**out.dem.meta, "source_id": "COP-DEM-30"}
+    if need["landcover"]:
+        out.landcover = S.landcover_layer(area)
+        out.sources["landcover"] = {**out.landcover.meta, "source_id": "ESA-WC-2021"}
+    if need["fires"]:
+        out.fires, meta = S.fire_history(area)
+        out.sources["fires"] = meta
+    return out
 
 
 def study_area(cfg_values: dict) -> StudyArea:

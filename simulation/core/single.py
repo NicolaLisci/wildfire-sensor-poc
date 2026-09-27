@@ -11,9 +11,22 @@ from simulation.core.scenario import ScenarioBatch
 def run_single(cfg, nodes_xy: np.ndarray, gateway_xy: np.ndarray, ignition_xy, frame_every_s: float = 60.0, grid_cell_m: float = 25.0, seed_offset: int = 0) -> dict:
     v = cfg.values()
     area = study_area(v)
-    models = build_models(v, area)
+    from simulation.core.factory import build_site
+
+    site = build_site(v, area)
+    models = build_models(v, area, None, site)
     w = v["weather"]
     batch = ScenarioBatch.single(float(ignition_xy[0]), float(ignition_xy[1]), w["wind_dir_deg"], w["wind_speed_ms"], w["temperature_c"], w["rh_pct"])
+    from simulation.core.scenario import _class_factor
+    from simulation.core.site import slope_factor
+
+    f = 1.0
+    if v["fire"].get("fuel_model") == "landcover" and site.landcover is not None:
+        f *= float(_class_factor(site.landcover, batch.ix, batch.iy, v["fire"]["fuel_ros_factor"])[0])
+    if v["fire"].get("slope_effect") and site.dem is not None:
+        f *= float(slope_factor(site.dem.slope_deg(batch.ix, batch.iy))[0])
+    if f != 1.0:
+        batch = ScenarioBatch(batch.ix, batch.iy, batch.wind_dir_deg, batch.wind_speed_ms, batch.temperature_c, batch.rh_pct, np.array([f]))
     from simulation.core.noise import NoiseSource
     from simulation.core.sensors import NoiseWindow
 
@@ -59,5 +72,5 @@ def run_single(cfg, nodes_xy: np.ndarray, gateway_xy: np.ndarray, ignition_xy, f
         "alerts": alerts,
         "alert_time_s": min(first) if first else None,
         "ignition": {"x": float(ignition_xy[0]), "y": float(ignition_xy[1])},
-        "fire_area_m2": models.fire.area_m2(t).round(1).tolist() if hasattr(models.fire, "area_m2") else None,
+        "fire_area_m2": np.atleast_2d(models.fire.area_m2(t, batch))[0].round(1).tolist() if hasattr(models.fire, "area_m2") else None,
     }
