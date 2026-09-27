@@ -40,7 +40,8 @@ def test_main_risks_follow_provenance():
     r = service.montecarlo({"monte_carlo": {"scenarios": 200}}, save=False)["results"]
     keys = [x["key"] for x in r["risks"]]
     assert "sensor_not_calibrated" in keys and "ground_fraction_assumed" in keys and "radio_flat_terrain" in keys
-    measured = {"sensors": {"pms": {"gain": {"value": 1.0, "provenance": "measured", "source": "field test"}}},
+    measured = {"sensors": {"pms": {"gain": {"value": 1.0, "provenance": "measured", "source": "field test"},
+                                    "noise_sigma_ug_m3": {"value": 3.0, "provenance": "measured", "source": "field test"}}},
                 "plume": {"ground_fraction": {"value": 0.02, "provenance": "measured", "source": "burn test"}}}
     keys2 = [x["key"] for x in service.montecarlo({**measured, "monte_carlo": {"scenarios": 200}}, save=False)["results"]["risks"]]
     assert "sensor_not_calibrated" not in keys2 and "ground_fraction_assumed" not in keys2
