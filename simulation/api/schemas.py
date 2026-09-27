@@ -42,3 +42,10 @@ class CompareRequest(BaseModel):
 class AnalysisRequest(ConfigRequest):
     scenarios: int = 1000
     sets: int = 16
+
+
+class FeasibilityRequest(ConfigRequest):
+    target_minutes: float = 10.0
+    required: float = 0.9
+    budget_eur: float = 3000.0
+    node_type: str | None = None

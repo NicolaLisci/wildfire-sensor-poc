@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from simulation import MODEL_VERSION
 from simulation.api import service
 from simulation.api.jobs import HEAVY, MANAGER
-from simulation.api.schemas import AnalysisRequest, CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
+from simulation.api.schemas import AnalysisRequest, FeasibilityRequest, CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
 from simulation.core import analysis
 from simulation.core import monte_carlo
 
@@ -118,6 +118,20 @@ def job_robustness(req: AnalysisRequest):
             raise service.GuardError("sets must be between 2 and 64")
 
     return _submit("robustness", validate, lambda progress: analysis.robustness(req.config, req.nodes, req.gateway, req.sets, req.scenarios, progress=progress))
+
+
+@app.post("/api/jobs/feasibility")
+def job_feasibility(req: FeasibilityRequest):
+    from simulation.core.feasibility import feasibility
+
+    def validate():
+        service.make_config(req.config)
+        if not service.optimizer_enabled():
+            raise service.GuardError("feasibility needs the placement optimizer, which is disabled on this server")
+        if not (0 < req.required < 1) or req.budget_eur < 0 or req.target_minutes <= 0:
+            raise service.GuardError("required must be in (0, 1), budget >= 0, target > 0")
+
+    return _submit("feasibility", validate, lambda progress: feasibility(req.config, req.target_minutes, req.required, req.budget_eur, req.node_type, req.gateway, progress=progress))
 
 
 @app.get("/api/jobs/{job_id}")
