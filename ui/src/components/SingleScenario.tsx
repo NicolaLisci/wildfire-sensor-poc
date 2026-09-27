@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Partial as Cfg, type SingleResponse } from "../api";
 import { smokeColor } from "../colors";
 import type { LatLon } from "../geo";
-import { CENTER, compass, type Params } from "../params";
+import { compass, type Params } from "../params";
 import { GridOverlay } from "./GridOverlay";
 import { LineChart } from "./LineChart";
 import type { NodeState } from "./MapView";
 import { useI18n } from "../i18n.tsx";
 
-const FRAME = { lat0: CENTER[0], lon0: CENTER[1] };
 
 interface Props {
   params: Params;
@@ -24,6 +23,7 @@ interface Props {
 }
 
 export function SingleScenario({ params: p, config, nodes, gateway, ignition, selectedNode, onParams, onOverlay, onNodeStates, onSelectNode }: Props) {
+  const FRAME = { lat0: p.centerLat, lon0: p.centerLon };
   const { t, n } = useI18n();
   const [sim, setSim] = useState<SingleResponse | null>(null);
   const [frame, setFrame] = useState(0);

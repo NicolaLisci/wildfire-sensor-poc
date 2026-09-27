@@ -213,7 +213,7 @@ class Cost(Section):
     solar_eur: Param = P(12.0, "assumed", "indicative, small panel + charger")
     pcb_eur: Param = P(5.0, "assumed", "indicative, small batch")
     enclosure_eur: Param = P(15.0, "assumed", "indicative, IP65 box + mounting")
-    installation_eur: Param = P(40.0, "assumed", "indicative labour per node")
+    installation_eur: Param = P(0.0, "assumed", "decision by Nicola, 2026-09-27: installation done in-house, labour not costed")
     gateway_eur: Param = P(250.0, "assumed", "indicative outdoor LoRa gateway")
 
 

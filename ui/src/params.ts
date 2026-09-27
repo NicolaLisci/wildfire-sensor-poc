@@ -1,11 +1,14 @@
 import type { Partial } from "./api";
 
-export const CENTER: [number, number] = [39.479912, 8.571033];
+export const SIBIRI = { lat: 39.479912, lon: 8.571033, name: "Sibiri, Sardinia" };
 
 export type Placement = "hex" | "square" | "random" | "risk_based" | "optimized";
 export type NodeType = "fusion" | "pms5003" | "bme688";
 
 export interface Params {
+  centerLat: number;
+  centerLon: number;
+  placeName: string;
   radius: number;
   nodeType: NodeType;
   nodeCount: number;
@@ -24,6 +27,9 @@ export interface Params {
 }
 
 export const DEFAULT_PARAMS: Params = {
+  centerLat: SIBIRI.lat,
+  centerLon: SIBIRI.lon,
+  placeName: SIBIRI.name,
   radius: 1000,
   nodeType: "fusion",
   nodeCount: 25,
@@ -44,7 +50,7 @@ export const DEFAULT_PARAMS: Params = {
 /** Partial V1 config sent to the API; every value set here is recorded as an assumption. */
 export function toConfig(p: Params): Partial {
   return {
-    area: { radius_m: p.radius },
+    area: { center_lat: p.centerLat, center_lon: p.centerLon, name: p.placeName, radius_m: p.radius },
     ignition: { model: p.ignition },
     weather: { model: p.windMode === "fixed" ? "fixed" : "monte_carlo", wind_dir_deg: p.windDir, wind_speed_ms: p.windSpeed },
     plume: { ground_fraction: p.groundFraction },
@@ -57,3 +63,5 @@ export function toConfig(p: Params): Partial {
 
 export const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 export const compass = (deg: number) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+export const isSibiri = (p: Params) => Math.abs(p.centerLat - SIBIRI.lat) < 1e-4 && Math.abs(p.centerLon - SIBIRI.lon) < 1e-4;

@@ -1,11 +1,18 @@
 import L from "leaflet";
-import { Circle, CircleMarker, MapContainer, Marker, TileLayer, Tooltip, ZoomControl, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 import type { LatLon } from "../geo";
-import { CENTER } from "../params";
 import { useI18n } from "../i18n.tsx";
 
 export type NodeState = "idle" | "rising" | "alert";
+export type Basemap = "street" | "satellite" | "topo";
+
+export const BASEMAPS: Record<Basemap, { url: string; attribution: string; maxZoom: number }> = {
+  street: { url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
+  satellite: { url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community" },
+  topo: { url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", maxZoom: 17, attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM. Style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' },
+};
 
 const nodeIcon = (state: NodeState, label: string, selected: boolean, title: string) =>
   L.divIcon({
@@ -25,7 +32,10 @@ const gatewayIcon = L.divIcon({
 const fireIcon = L.divIcon({ className: "", html: `<div class="fire">🔥</div>`, iconSize: [28, 28], iconAnchor: [14, 20] });
 
 interface Props {
+  basemap: Basemap;
+  center: LatLon;
   radius: number;
+  onViewCenter?: (ll: LatLon) => void;
   nodes: LatLon[];
   nodeStates?: NodeState[];
   selectedNode?: number | null;
@@ -41,23 +51,38 @@ interface Props {
   children?: ReactNode;
 }
 
-function ClickHandler({ onClick }: { onClick: (ll: LatLon) => void }) {
-  useMapEvents({ click: (e) => onClick([e.latlng.lat, e.latlng.lng]) });
+function ClickHandler({ onClick, onViewCenter }: { onClick: (ll: LatLon) => void; onViewCenter?: (ll: LatLon) => void }) {
+  useMapEvents({
+    click: (e) => onClick([e.latlng.lat, e.latlng.lng]),
+    moveend: (e) => { const c = e.target.getCenter(); onViewCenter?.([c.lat, c.lng]); },
+  });
+  return null;
+}
+
+/** Keeps the whole study circle in view when the centre or the radius changes. */
+function FitArea({ center, radius }: { center: LatLon; radius: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.fitBounds(L.latLng(center[0], center[1]).toBounds(radius * 2.2), { animate: true });
+  }, [map, center[0], center[1], radius]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
 export function MapView(p: Props) {
   const { t } = useI18n();
   return (
-    <MapContainer center={CENTER} zoom={15} className={`map map-click-${p.clickMode}`} preferCanvas zoomControl={false}>
+    <MapContainer center={p.center} zoom={15} className={`map map-click-${p.clickMode}`} preferCanvas zoomControl={false}>
       <ZoomControl position="topright" />
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
-      <Circle center={CENTER} radius={p.radius} pathOptions={{ color: "#1D2A22", weight: 1.5, dashArray: "6 5", fill: false }} interactive={false} />
+      <TileLayer key={p.basemap} {...BASEMAPS[p.basemap]} />
+      <FitArea center={p.center} radius={p.radius} />
+      {/* halo + dashed stroke: readable on light maps and on satellite imagery */}
+      <Circle key={`halo-${p.basemap}`} center={p.center} radius={p.radius} pathOptions={{ color: p.basemap === "satellite" ? "#000000" : "#ffffff", opacity: p.basemap === "satellite" ? 0.55 : 0.9, weight: 5, fill: false }} interactive={false} />
+      <Circle key={`ring-${p.basemap}`} center={p.center} radius={p.radius} pathOptions={{ color: p.basemap === "satellite" ? "#ffffff" : "#1D2A22", weight: 2, dashArray: "8 6", fill: false }} interactive={false} />
       {p.children}
       {p.ignitionPoints?.map((q, i) => (
         <CircleMarker key={i} center={[q.lat, q.lon]} radius={2} pathOptions={{ stroke: false, fillOpacity: 0.75, fillColor: q.detected ? "#1D2A22" : "#C4321F" }} interactive={false} />
       ))}
-      <ClickHandler onClick={(ll) => p.clickMode !== "none" && p.onMapClick(ll)} />
+      <ClickHandler onClick={(ll) => p.clickMode !== "none" && p.onMapClick(ll)} onViewCenter={p.onViewCenter} />
       {p.nodes.map((ll, i) => (
         <Marker
           key={`n${i}`}

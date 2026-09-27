@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleMarker, Tooltip } from "react-leaflet";
 import { api, type MCResponse } from "./api";
-import { detectionColor, radioColor, riskColor, detectionRamp, rgba } from "./colors";
-import { GridOverlay } from "./components/GridOverlay";
-import { MapView } from "./components/MapView";
-import { ParametersPanel } from "./components/ParametersPanel";
-import { ResultsPanel } from "./components/ResultsPanel";
-import { SingleScenario } from "./components/SingleScenario";
-import { Sensitivity } from "./components/Sensitivity";
+import { detectionColor, detectionRamp, radioColor, rgba, riskColor, smokeColor } from "./colors";
 import { Compare } from "./components/Compare";
-import { Wizard } from "./components/Wizard";
+import { GridOverlay } from "./components/GridOverlay";
+import { LocationSearch } from "./components/LocationSearch";
+import { MapView, type Basemap } from "./components/MapView";
+import { NodePage } from "./components/NodePage";
+import { ParametersPanel } from "./components/ParametersPanel";
+import { ResultsDrawer, ResultsSummary } from "./components/ResultsPanel";
+import { Sensitivity } from "./components/Sensitivity";
+import { SingleScenario } from "./components/SingleScenario";
 import { WindDial } from "./components/WindDial";
-import { dismissWizard, shouldShowWizard } from "./wizard";
+import { Wizard } from "./components/Wizard";
 import { toLatLon, type LatLon } from "./geo";
-import { CENTER, DEFAULT_PARAMS, toConfig, type Params } from "./params";
 import { useI18n, type Lang } from "./i18n.tsx";
+import { DEFAULT_PARAMS, isSibiri, toConfig, type Params } from "./params";
+import { dismissWizard, shouldShowWizard } from "./wizard";
 
-type Tab = "mc" | "single" | "sensitivity" | "compare";
+type Tab = "mc" | "single" | "sensitivity" | "compare" | "node";
 type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean };
-const FRAME = { lat0: CENTER[0], lon0: CENTER[1] };
-const TABS: Tab[] = ["mc", "single", "sensitivity", "compare"];
+const TABS: Tab[] = ["mc", "single", "sensitivity", "compare", "node"];
 
 export function App() {
   const { t, lang, setLang } = useI18n();
-  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare") };
+  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
   const [tab, setTab] = useState<Tab>("mc");
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
+  const center: LatLon = [params.centerLat, params.centerLon];
+  const FRAME = useMemo(() => ({ lat0: params.centerLat, lon0: params.centerLon }), [params.centerLat, params.centerLon]);
   const [nodes, setNodes] = useState<LatLon[]>([]);
-  const [gateway, setGateway] = useState<LatLon>(CENTER);
+  const [gateway, setGateway] = useState<LatLon>(center);
   const [run, setRun] = useState<MCResponse | null>(null);
+  const [showResults, setShowResults] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,23 +40,25 @@ export function App() {
   const [risk, setRisk] = useState<Awaited<ReturnType<typeof api.risk>> | null>(null);
   const [radio, setRadio] = useState<Awaited<ReturnType<typeof api.radio>> | null>(null);
   const [trace, setTrace] = useState<MCResponse["trace"]>(null);
-  const [ignition, setIgnition] = useState<LatLon | null>([CENTER[0], CENTER[1] - 0.004]);
+  const [ignition, setIgnition] = useState<LatLon | null>(toLatLon(FRAME, -350, 0));
   const [singleOverlay, setSingleOverlay] = useState<React.ReactNode>(null);
   const [nodeStates, setNodeStates] = useState<("idle" | "rising" | "alert")[] | undefined>(undefined);
   const [selectedNode, setSelectedNode] = useState<number | null>(null);
+  const [viewCenter, setViewCenter] = useState<LatLon | null>(null);
+  const [basemap, setBasemap] = useState<Basemap>(() => { try { return (localStorage.getItem("basemap") as Basemap) || "street"; } catch { return "street"; } });
+  const pickBasemap = (b: Basemap) => { setBasemap(b); try { localStorage.setItem("basemap", b); } catch { /* ignore */ } };
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const [wizard, setWizard] = useState(() => shouldShowWizard(store));
 
   const config = useMemo(() => toConfig(params), [params]);
-
   const touch = () => setStale(true);
   const changeParams = (p: Partial<Params>) => { setParams((q) => ({ ...q, ...p })); touch(); };
 
-  const place = useCallback(async (cfg = config) => {
+  const place = useCallback(async (cfg = config, gw = gateway) => {
     setBusy("place");
     setError(null);
     try {
-      const r = await api.placement(cfg, gateway);
+      const r = await api.placement(cfg, gw);
       setNodes(r.nodes);
       setTrace(r.trace ?? null);
       touch();
@@ -64,6 +70,21 @@ export function App() {
   }, [config, gateway]);
 
   useEffect(() => { place(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const moveStudyArea = (lat: number, lon: number, name: string) => {
+    const next = { ...params, centerLat: lat, centerLon: lon, placeName: name };
+    const gw: LatLon = [lat, lon];
+    setParams(next);
+    setGateway(gw);
+    setIgnition(toLatLon({ lat0: lat, lon0: lon }, -350, 0));
+    setRun(null);
+    setShowResults(false);
+    setRisk(null);
+    setRadio(null);
+    setSingleOverlay(null);
+    setNodeStates(undefined);
+    place(toConfig(next), gw);
+  };
 
   const runMC = async () => {
     setBusy("run");
@@ -80,7 +101,7 @@ export function App() {
 
   useEffect(() => {
     if (layers.risk) api.risk(config).then(setRisk).catch((e) => setError(e.message));
-  }, [layers.risk, params.radius]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layers.risk, params.radius, params.centerLat, params.centerLon]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (layers.radio) api.radio(config, gateway).then(setRadio).catch((e) => setError(e.message));
   }, [layers.radio, params.radius, gateway]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,17 +118,17 @@ export function App() {
     const ig = run.results.ignitions;
     return ig.x.map((x, i) => {
       const [lat, lon] = toLatLon(FRAME, x, ig.y[i]);
-      const t = ig.t_min[i];
-      return { lat, lon, detected: t !== null && t <= run.results.metrics.target_minutes };
+      const tm = ig.t_min[i];
+      return { lat, lon, detected: tm !== null && tm <= run.results.metrics.target_minutes };
     });
-  }, [run, layers.ignitions]);
+  }, [run, layers.ignitions, FRAME]);
 
   return (
     <div className="app">
       <header>
         <div className="brand">
           <h1>{t("Wildfire network simulator")}</h1>
-          <p>{t("Sibiri, Sardinia. Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>
+          <p>{t("{place}. Parametric model V1, simulated under declared assumptions, not a prediction.", { place: params.placeName })}</p>
         </div>
         <nav className="tabs" role="tablist">
           {TABS.map((k) => (
@@ -117,18 +138,20 @@ export function App() {
           ))}
         </nav>
         <div className="header-tools">
-        <button className="guide" onClick={() => setWizard(true)} aria-label={t("Open the guide")}>{t("Guide")}</button>
-        <div className="lang" role="group" aria-label={t("Language")}>
-          {(["it", "en"] as Lang[]).map((l) => (
-            <button key={l} className={lang === l ? "on" : ""} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-          ))}
-        </div>
+          <button className="guide" onClick={() => setWizard(true)} aria-label={t("Open the guide")}>{t("Guide")}</button>
+          <div className="lang" role="group" aria-label={t("Language")}>
+            {(["it", "en"] as Lang[]).map((l) => (
+              <button key={l} className={lang === l ? "on" : ""} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+            ))}
+          </div>
         </div>
       </header>
 
-      <main>
+      {tab === "node" ? <main className="page"><NodePage /></main> : <main>
         <div className="map-wrap">
           <MapView
+            basemap={basemap}
+            center={center}
             radius={params.radius}
             nodes={nodes}
             nodeStates={tab === "single" ? nodeStates : undefined}
@@ -142,24 +165,32 @@ export function App() {
             onRemoveNode={(i) => { setNodes((n) => n.filter((_, k) => k !== i)); touch(); }}
             onSelectNode={setSelectedNode}
             onMoveGateway={(ll) => { setGateway(ll); touch(); }}
+            onViewCenter={setViewCenter}
           >
             {tab === "mc" && layers.risk && risk && <GridOverlay frame={FRAME} xs={risk.xs} ys={risk.ys} values={risk.values} color={riskColor} />}
             {tab === "mc" && layers.radio && radio && <GridOverlay frame={FRAME} xs={radio.xs} ys={radio.ys} values={radio.pdr} color={radioColor} />}
             {tab === "mc" && layers.heatmap && hm && <GridOverlay frame={FRAME} xs={hm.xs} ys={hm.ys} values={hm.p} color={detectionColor} opacity={0.85} />}
-            {tab === "mc" && layers.gaps && run?.results.coverage_gaps.map(([x, y], i) => {
-              const ll = toLatLon(FRAME, x, y);
-              return <CircleMarker key={i} center={ll} radius={4} pathOptions={{ color: "#C4321F", weight: 1.5, fill: false }}><Tooltip>{t("Coverage gap: below 50% detection within target")}</Tooltip></CircleMarker>;
-            })}
+            {tab === "mc" && layers.gaps && run?.results.coverage_gaps.map(([x, y], i) => (
+              <CircleMarker key={i} center={toLatLon(FRAME, x, y)} radius={4} pathOptions={{ color: "#C4321F", weight: 1.5, fill: false }}>
+                <Tooltip>{t("Coverage gap: below 50% detection within target")}</Tooltip>
+              </CircleMarker>
+            ))}
             {tab === "single" && singleOverlay}
           </MapView>
+
+          <div className="basemap-switch" role="radiogroup" aria-label={t("Base map")}>
+            {(["street", "satellite", "topo"] as Basemap[]).map((b) => (
+              <button key={b} role="radio" aria-checked={basemap === b} className={basemap === b ? "on" : ""} onClick={() => pickBasemap(b)}>
+                <span className={`swatch swatch-${b}`} aria-hidden="true" />
+                {t({ street: "Street map", satellite: "Satellite", topo: "Topographic" }[b])}
+              </button>
+            ))}
+          </div>
+
           {(tab === "mc" || tab === "single") && (
-            <WindDial
-              dirFrom={params.windDir}
-              speed={params.windSpeed}
-              random={tab === "mc" && params.windMode === "random"}
-              onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })}
-            />
+            <WindDial dirFrom={params.windDir} speed={params.windSpeed} random={tab === "mc" && params.windMode === "random"} onChange={(d, s) => changeParams({ windDir: d, windSpeed: s, windMode: "fixed" })} />
           )}
+
           {tab === "mc" && (
             <div className="map-legend">
               <fieldset className="layer-toggles">
@@ -180,11 +211,27 @@ export function App() {
               {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
             </div>
           )}
+
+          {tab === "single" && singleOverlay && (
+            <div className="map-legend smoke-legend">
+              <strong>{t("Smoke at ground level (PM2.5)")}</strong>
+              <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${[5, 50, 500, 5000].map((c) => rgba(smokeColor(c * 1.01))).join(",")})` }} />
+              <div className="ramp-ticks"><span>5</span><span>50</span><span>500</span><span>5000 µg/m³</span></div>
+              <p className="legend-note">{t("Parametric plume at the time shown by the slider. The shaded square is the computed area.")}</p>
+            </div>
+          )}
+
+          {tab === "mc" && (run || error || busy === "run") && !showResults && (
+            <ResultsSummary run={run} error={error} running={busy === "run"} stale={stale} onOpen={() => setShowResults(true)} />
+          )}
+          {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
         </div>
 
         <aside>
           {tab === "mc" && (
             <>
+              <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
+              {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
               <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} />
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
@@ -194,31 +241,14 @@ export function App() {
             </>
           )}
           {tab === "single" && (
-            <SingleScenario
-              params={params}
-              config={config}
-              nodes={nodes}
-              gateway={gateway}
-              ignition={ignition}
-              selectedNode={selectedNode}
-              onParams={changeParams}
-              onOverlay={setSingleOverlay}
-              onNodeStates={setNodeStates}
-              onSelectNode={setSelectedNode}
-            />
+            <SingleScenario params={params} config={config} nodes={nodes} gateway={gateway} ignition={ignition} selectedNode={selectedNode} onParams={changeParams} onOverlay={setSingleOverlay} onNodeStates={setNodeStates} onSelectNode={setSelectedNode} />
           )}
           {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}
+          {tab !== "mc" && error && <p className="error">{error}</p>}
         </aside>
-      </main>
+      </main>}
 
-      {tab === "mc" && (
-        <footer>
-          {stale && run && <p className="stale">{t("Inputs changed since this run. Run again to update the numbers.")}</p>}
-          <ResultsPanel run={run} error={error} />
-        </footer>
-      )}
-      {tab !== "mc" && error && <footer><p className="error">{error}</p></footer>}
       {wizard && <Wizard onClose={(forever) => { dismissWizard(store, forever); setWizard(false); }} />}
     </div>
   );

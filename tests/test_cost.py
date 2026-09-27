@@ -6,8 +6,8 @@ def test_cost_per_km2():
     c = CostModel(SimConfig.from_dict({}).values()["cost"])
     s = c.summary(n_nodes=10, area_km2=2.0, protected_km2=1.0)
     assert s["hardware_per_node"] == 8 + 18 + 12 + 6 + 10 + 12 + 5 + 15
-    assert s["deployment_per_node"] == 40
-    assert s["total"] == 10 * (86 + 40) + 250
+    assert s["deployment_per_node"] == 0  # decision 2026-09-27: installation done in-house
+    assert s["total"] == 10 * 86 + 250
     assert s["per_km2"] == s["total"] / 2.0
     assert s["per_protected_ha"] == s["total"] / 100.0
 

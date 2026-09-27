@@ -588,9 +588,10 @@ cost:
     source: indicative, IP65 box + mounting
     note: ''
   installation_eur:
-    value: 40.0
+    value: 0.0
     provenance: assumed
-    source: indicative labour per node
+    source: 'decision by Nicola, 2026-09-27: installation done in-house, labour not
+      costed'
     note: ''
   gateway_eur:
     value: 250.0

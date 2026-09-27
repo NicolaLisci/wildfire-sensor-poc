@@ -105,7 +105,18 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   return r.json();
 }
 
+export interface Place {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
 export const api = {
+  geocode: async (q: string, lang: string): Promise<Place[]> => {
+    const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${lang}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? r.statusText);
+    return r.json();
+  },
   defaults: async () => (await fetch("/api/config/default")).json(),
   placement: (config: Partial, gateway?: LatLon) => post<{ nodes: LatLon[]; trace: MCResponse["trace"] }>("/api/placement", { config, gateway }),
   montecarlo: (config: Partial, nodes: LatLon[], gateway: LatLon) => post<MCResponse>("/api/simulate/montecarlo", { config, nodes, gateway }),
