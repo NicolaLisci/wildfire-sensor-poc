@@ -91,3 +91,49 @@ def place(strategy: str, n: int, area, rng: np.random.Generator, risk_layer=None
     if strategy == "optimized":
         raise ValueError("use optimize_greedy() for the optimized strategy")
     raise ValueError(f"unknown placement strategy: {strategy}")
+
+
+def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator, progress=None):
+    """Minimum number of nodes such that P(detection < target) >= target_probability.
+
+    Candidates sit on a hex lattice. A fixed batch of scenarios is sampled
+    once and the detection-time matrix (scenario x candidate) is computed
+    once; nodes are then added greedily, each time choosing the candidate
+    that most increases P(detection < target), until the constraint holds
+    or ``max_nodes`` is reached. Returns ``(nodes_xy, trace)``.
+    """
+    from simulation.core.detection import detection_matrix
+    from simulation.core.factory import build_models
+    from simulation.core.scenario import make_scenarios
+    from simulation.optimization.objectives import meets
+
+    v = cfg.values()
+    o = v["placement"]["optimized"]
+    target_s = float(v["detection"]["target_minutes"]) * 60.0
+    cand = hex_lattice(area.radius_m, float(o["candidate_spacing_m"]))
+    models = build_models(v, area, risk_layer)
+    batch = make_scenarios(v, area, risk_layer, int(o["batch_scenarios"]), rng)
+    det = np.empty((batch.n, len(cand)))
+    step = 100
+    for j in range(0, len(cand), step):
+        det[:, j:j + step], _ = detection_matrix(v, models, batch, cand[j:j + step], rng)
+    hit = det <= target_s  # [scenarios, candidates]
+
+    chosen: list[int] = []
+    covered = np.zeros(batch.n, dtype=bool)
+    trace = []
+    for _ in range(min(int(o["max_nodes"]), len(cand))):
+        gain = (hit & ~covered[:, None]).sum(axis=0)
+        gain[chosen] = -1
+        j = int(np.argmax(gain))
+        if gain[j] <= 0 and chosen:
+            break
+        chosen.append(j)
+        covered |= hit[:, j]
+        p = float(covered.mean())
+        trace.append({"n": len(chosen), "p_within_target": p})
+        if progress:
+            progress(len(chosen), p)
+        if meets(p, float(o["target_probability"])):
+            break
+    return cand[chosen], trace
