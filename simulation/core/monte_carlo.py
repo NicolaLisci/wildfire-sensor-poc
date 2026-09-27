@@ -93,7 +93,7 @@ class MonteCarloRunner:
         nf = np.concatenate(node_first)
         return self._aggregate(tf, nf, np.concatenate(conf), np.concatenate(p_alert), np.concatenate(p_alert_target), np.concatenate(ix), np.concatenate(iy), pdr)
 
-    def _aggregate(self, tf, nf, conf, p_alert, p_alert_target, ix, iy, pdr) -> RunResult:
+    def _aggregate(self, tf, nf, conf_node, p_alert, p_alert_target, ix, iy, pdr) -> RunResult:
         v = self.v
         d = v["detection"]
         n = tf.size
@@ -110,9 +110,19 @@ class MonteCarloRunner:
             "p_alert_within_target": float(p_alert_target.mean()),
             "median_min": float(np.median(lat_min)) if lat_min.size else None,
             "p90_min": float(np.percentile(lat_min, 90)) if lat_min.size else None,
-            "mean_confidence": float(conf[det].mean()) if det.any() else None,
+            "mean_confidence": float(conf_node[det].mean()) if det.any() else None,
             "target_minutes": float(d["target_minutes"]),
             "mean_pdr": float(pdr.mean()) if pdr.size else None,
+        }
+        from simulation.core.stats import mean_ci, wilson
+
+        conf = float(v["monte_carlo"].get("confidence", 0.95))
+        metrics["ci95" if abs(conf - 0.95) < 1e-12 else "ci"] = {
+            "confidence": conf,
+            "p_detection": wilson(int(det.sum()), n, conf),
+            "p_within": {str(tm): wilson(int((tf <= tm * 60.0).sum()), n, conf) for tm in thresholds},
+            "p_alert": mean_ci(p_alert, conf),
+            "p_alert_within_target": mean_ci(p_alert_target, conf),
         }
         edges = np.arange(0.0, float(d["horizon_s"]) / 60.0 + 1.0, 1.0)
         counts, _ = np.histogram(lat_min, bins=edges)

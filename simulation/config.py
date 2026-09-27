@@ -186,6 +186,7 @@ class MonteCarlo(Section):
     scenarios: Param = P(10000, "assumed", "")
     chunk_size: Param = P(500, "assumed", "scenarios per NumPy chunk")
     keep_ignitions: Param = P(2000, "assumed", "ignition points kept for display")
+    confidence: Param = P(0.95, "assumed", "confidence level of reported intervals")
 
 
 class Optimized(Section):

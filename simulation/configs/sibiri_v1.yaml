@@ -499,6 +499,11 @@ monte_carlo:
     provenance: assumed
     source: ignition points kept for display
     note: ''
+  confidence:
+    value: 0.95
+    provenance: assumed
+    source: confidence level of reported intervals
+    note: ''
 placement:
   strategy:
     value: hex
