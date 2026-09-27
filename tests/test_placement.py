@@ -83,3 +83,22 @@ def test_hex_25_layout_is_pinned():
     q = sorted(map(tuple, np.round(p, 3)))
     r = sorted(map(tuple, np.round(-p, 3)))
     assert q == r
+
+
+@pytest.mark.parametrize("radius", [300.0, 1000.0, 3000.0])
+def test_candidate_count_stays_bounded_for_large_areas(radius):
+    from simulation.optimization.placement import candidate_lattice, hex_lattice
+
+    cand = candidate_lattice(radius, spacing_m=80.0, max_candidates=600)
+    assert 1 <= len(cand) <= 650
+    if radius <= 1000.0:  # small areas keep the configured 80 m spacing
+        assert len(cand) == len(hex_lattice(radius, 80.0))
+
+
+def test_optimizer_scenarios_capped_by_env(monkeypatch):
+    from simulation.optimization.placement import optimizer_batches
+
+    monkeypatch.setenv("SIM_OPT_MAX_SCENARIOS", "800")
+    assert optimizer_batches(2000, 2000) == (800, 800)
+    monkeypatch.delenv("SIM_OPT_MAX_SCENARIOS")
+    assert optimizer_batches(2000, 2000) == (2000, 2000)

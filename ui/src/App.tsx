@@ -19,7 +19,6 @@ import { useI18n, type Lang } from "./i18n.tsx";
 import { DEFAULT_PARAMS, isSibiri, toConfig, type Params } from "./params";
 import { dismissWizard, shouldShowWizard } from "./wizard";
 import { MapTools, type Sheet } from "./components/MapTools";
-import { OptimizerProgress } from "./components/OptimizerProgress";
 import { PHONE, useMedia } from "./useMedia";
 import type { JobProgress } from "./api";
 
@@ -60,7 +59,8 @@ export function App() {
   const [mapFull, setMapFull] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [overlayEl, setOverlayEl] = useState<HTMLDivElement | null>(null);
-  const [job, setJob] = useState<{ id: string; progress: JobProgress | null } | null>(null);
+  const [job, setJob] = useState<{ id: string; progress: JobProgress | null; started: number } | null>(null);
+  const [optimizerOn, setOptimizerOn] = useState(true);
   useEffect(() => { if (!phone) { setMapFull(false); setSheet(null); } }, [phone]);
   const touch = () => setStale(true);
   const changeParams = (p: Partial<Params>) => { setParams((q) => ({ ...q, ...p })); touch(); };
@@ -73,11 +73,12 @@ export function App() {
         // long run: background job, nodes appear on the map as they are added
         const frame = { lat0: cfg.area.center_lat, lon0: cfg.area.center_lon };
         const { job_id } = await api.startPlacementJob(cfg, gw);
-        setJob({ id: job_id, progress: null });
+        const started = Date.now();
+        setJob({ id: job_id, progress: null, started });
         for (;;) {
           await new Promise((r) => setTimeout(r, 400));
           const j = await api.job<{ nodes: LatLon[]; trace: MCResponse["trace"] }>(job_id);
-          setJob({ id: job_id, progress: j.progress });
+          setJob({ id: job_id, progress: j.progress, started });
           if (j.progress?.nodes) setNodes(j.progress.nodes.map(([x, y]) => toLatLon(frame, x, y)));
           if (j.status === "done" && j.result) { setNodes(j.result.nodes); setTrace(j.result.trace ?? null); break; }
           if (j.status === "error") throw new Error(j.error ?? "optimizer failed");
@@ -99,7 +100,12 @@ export function App() {
 
   useEffect(() => { place(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [maxScenarios, setMaxScenarios] = useState(100_000);
-  useEffect(() => { api.defaults().then((d) => d?.limits?.max_scenarios && setMaxScenarios(d.limits.max_scenarios)).catch(() => undefined); }, []);
+  useEffect(() => {
+    api.defaults().then((d) => {
+      if (d?.limits?.max_scenarios) setMaxScenarios(d.limits.max_scenarios);
+      if (d?.limits?.optimizer === false) { setOptimizerOn(false); setParams((q) => (q.placement === "optimized" ? { ...q, placement: "hex" } : q)); }
+    }).catch(() => undefined);
+  }, []);
 
   const moveStudyArea = (lat: number, lon: number, name: string) => {
     const next = { ...params, centerLat: lat, centerLon: lon, placeName: name };
@@ -295,8 +301,7 @@ export function App() {
               {phone && <p className="notice-mobile">{t("Parametric model V1, simulated under declared assumptions, not a prediction.")}</p>}
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
-              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} />
-              {job && <OptimizerProgress progress={job.progress} target={params.targetProbability} onCancel={() => api.cancelJob(job.id)} />}
+              <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} />
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
                   {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}

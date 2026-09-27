@@ -1,5 +1,6 @@
 import type { Params, Placement } from "../params";
-import { compass } from "../params";
+import { compass, DEFAULT_PARAMS } from "../params";
+import type { JobProgress } from "../api";
 import { useI18n } from "../i18n.tsx";
 
 interface Props {
@@ -11,13 +12,35 @@ interface Props {
   nodeCount: number;
   showScenarios?: boolean;
   maxScenarios?: number;
+  optimizerEnabled?: boolean;
+  job?: { progress: JobProgress | null; started: number } | null;
+  onCancelJob?: () => void;
 }
 
 const PLACEMENTS: Placement[] = ["hex", "square", "random", "risk_based", "optimized"];
 const PLACEMENT_LABEL: Record<Placement, string> = { hex: "Hexagonal grid", square: "Square grid", random: "Random", risk_based: "Near roads and buildings", optimized: "Optimized (greedy)" };
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000 }: Props) {
-  const { t, n } = useI18n();
+/** Overall share of the optimiser job: training 0-45%, validation 45-90%, greedy adding 90-100%. */
+export function jobShare(p: JobProgress | null, target: number): number {
+  if (!p?.phase) return 0;
+  const f = (p.done ?? 0) / Math.max(p.total ?? 1, 1);
+  if (p.phase === "training") return 0.45 * f;
+  if (p.phase === "validation") return 0.45 + 0.45 * f;
+  return 0.9 + 0.1 * Math.min(1, (p.p_validation ?? 0) / Math.max(target, 1e-9));
+}
+
+const SENSITIVITY_KEYS = ["pmThreshold", "vocThreshold", "pmGain", "groundFraction"] as const;
+
+export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, maxScenarios = 100_000, optimizerEnabled = true, job, onCancelJob }: Props) {
+  const { t, n, pct } = useI18n();
+  const share = job ? jobShare(job.progress, p.targetProbability) : 0;
+  const elapsed = job ? (Date.now() - job.started) / 1000 : 0;
+  const eta = job && share > 0.05 ? Math.max(0, Math.round((elapsed * (1 - share)) / share)) : null;
+  const sensitivityIsDefault = SENSITIVITY_KEYS.every((k) => p[k] === DEFAULT_PARAMS[k]);
+  const jp = job?.progress;
+  const statusText = !job ? "" : !jp?.phase ? t("Waiting for a free slot…")
+    : jp.phase === "adding" ? t("{n} sensors placed, {p} of validation fires detected in time", { n: jp.n ?? 0, p: pct(jp.p_validation ?? 0) })
+    : t(jp.phase === "training" ? "Scoring candidate positions on training fires: {d} of {n}" : "Scoring candidate positions on validation fires: {d} of {n}", { d: jp.done ?? 0, n: jp.total ?? 0 });
   const num = (k: keyof Params) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ [k]: Number(e.target.value) } as Partial<Params>);
   return (
     <form id="params-form" className="params" onSubmit={(e) => { e.preventDefault(); onRun(); }}>
@@ -38,7 +61,7 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
         <label>
           <span>{t("Placement")}</span>
           <select value={p.placement} onChange={(e) => onChange({ placement: e.target.value as Placement })}>
-            {PLACEMENTS.map((v) => <option key={v} value={v}>{t(PLACEMENT_LABEL[v])}</option>)}
+            {PLACEMENTS.filter((v) => optimizerEnabled || v !== "optimized").map((v) => <option key={v} value={v}>{t(PLACEMENT_LABEL[v])}</option>)}
           </select>
         </label>
         {p.placement === "optimized" ? (
@@ -52,9 +75,22 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
             <input type="range" min={1} max={100} step={1} value={p.nodeCount} onChange={num("nodeCount")} />
           </label>
         )}
-        <button type="button" className="secondary" onClick={onPlace} disabled={!!busy}>
-          {busy === "place" ? t("Placing…") : p.placement === "optimized" ? t("Find minimum layout") : t("Place {n} sensors", { n: p.nodeCount })}
+        <button
+          type="button"
+          className={`secondary place-button${job ? " working" : ""}`}
+          onClick={onPlace}
+          disabled={!!busy}
+          style={job ? { backgroundImage: `linear-gradient(90deg, rgba(31,111,92,0.18) ${Math.round(share * 100)}%, transparent ${Math.round(share * 100)}%)` } : undefined}
+          aria-valuenow={job ? Math.round(share * 100) : undefined}
+        >
+          {job ? `${t("Placing…")} ${Math.round(share * 100)}%` : busy === "place" ? t("Placing…") : p.placement === "optimized" ? t("Find minimum layout") : t("Place {n} sensors", { n: p.nodeCount })}
         </button>
+        {job && (
+          <p className="place-status" role="status" aria-live="polite">
+            {statusText}{eta !== null && <> · {t("about {s} s left", { s: eta })}</>}{" "}
+            <button type="button" className="link" onClick={onCancelJob}>{t("Cancel")}</button>
+          </p>
+        )}
         <p className="hint">{t("{n} on the map. Click the map to add, drag to move, right-click to remove.", { n: nodeCount })}</p>
       </fieldset>
 
@@ -102,6 +138,9 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
           <input type="range" min={0.002} max={0.1} step={0.002} value={p.groundFraction} onChange={num("groundFraction")} />
         </label>
         <p className="hint">{t("All four are assumptions until field tests. The last one dominates absolute numbers.")}</p>
+        <button type="button" className="link reset" disabled={sensitivityIsDefault} onClick={() => onChange(Object.fromEntries(SENSITIVITY_KEYS.map((k) => [k, DEFAULT_PARAMS[k]])) as Partial<Params>)}>
+          {t("Reset to defaults")}
+        </button>
       </fieldset>
 
       <fieldset>

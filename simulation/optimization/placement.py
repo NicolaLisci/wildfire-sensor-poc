@@ -117,6 +117,23 @@ def place(strategy: str, n: int, area, rng: np.random.Generator, risk_layer=None
     raise ValueError(f"unknown placement strategy: {strategy}")
 
 
+def candidate_lattice(radius: float, spacing_m: float, max_candidates: int = 600) -> np.ndarray:
+    """Hex candidate positions; spacing grows with the area so that the
+    optimiser cost stays bounded (a 3 km radius at 80 m would be ~5 000)."""
+    hex_density = 2.0 / (np.sqrt(3.0) * spacing_m**2)
+    if np.pi * radius**2 * hex_density > max_candidates:
+        spacing_m = float(np.sqrt(2.0 * np.pi * radius**2 / (np.sqrt(3.0) * max_candidates)))
+    return hex_lattice(radius, spacing_m)
+
+
+def optimizer_batches(train: int, val: int) -> tuple[int, int]:
+    """Training / validation scenario counts, capped on small instances by SIM_OPT_MAX_SCENARIOS."""
+    import os
+
+    cap = int(os.environ.get("SIM_OPT_MAX_SCENARIOS", 0)) or None
+    return (min(train, cap), min(val, cap)) if cap else (train, val)
+
+
 _HIT_CACHE: dict[str, tuple[np.ndarray, np.ndarray]] = {}  # candidate scores, reused when only the target changes
 
 
@@ -139,7 +156,8 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
     v = cfg.values()
     o = v["placement"]["optimized"]
     target_s = float(v["detection"]["target_minutes"]) * 60.0
-    cand = hex_lattice(area.radius_m, float(o["candidate_spacing_m"]))
+    cand = candidate_lattice(area.radius_m, float(o["candidate_spacing_m"]), int(o.get("max_candidates", 600)))
+    n_train, n_val = optimizer_batches(int(o["batch_scenarios"]), int(o["validation_scenarios"]))
     models = build_models(v, area, risk_layer)
 
     from simulation.core.noise import NoiseSource, scenario_rng
@@ -161,12 +179,12 @@ def optimize_greedy(cfg, area, risk_layer, gateway_xy, rng: np.random.Generator,
     import json
 
     key_cfg = {k: val for k, val in v.items() if k != "placement"}
-    key = json.dumps([key_cfg, {k: o[k] for k in ("candidate_spacing_m", "batch_scenarios", "validation_scenarios")}, area.center_lat, area.center_lon, area.radius_m, getattr(risk_layer, "provenance", None)], sort_keys=True, default=str)
+    key = json.dumps([key_cfg, {k: o[k] for k in ("candidate_spacing_m", "batch_scenarios", "validation_scenarios")}, n_train, n_val, len(cand), area.center_lat, area.center_lon, area.radius_m, getattr(risk_layer, "provenance", None)], sort_keys=True, default=str)
     if key in _HIT_CACHE:
         hit, hit_val = _HIT_CACHE[key]
     else:
-        hit = hits(int(o["batch_scenarios"]), 10, "training")  # [scenarios, candidates]
-        hit_val = hits(int(o["validation_scenarios"]), 11, "validation")
+        hit = hits(n_train, 10, "training")  # [scenarios, candidates]
+        hit_val = hits(n_val, 11, "validation")
         _HIT_CACHE[key] = (hit, hit_val)
         while len(_HIT_CACHE) > 4:
             _HIT_CACHE.pop(next(iter(_HIT_CACHE)))

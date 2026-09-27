@@ -21,6 +21,10 @@ def max_scenarios() -> int:
     return int(os.environ.get("SIM_MAX_SCENARIOS", MAX_SCENARIOS))
 
 
+def optimizer_enabled() -> bool:
+    return os.environ.get("SIM_OPTIMIZER", "on").lower() not in ("off", "0", "false")
+
+
 def results_dir() -> str:
     return os.environ.get("SIM_RESULTS_DIR", RESULTS_DIR)
 _RISK_CACHE: dict = {}
@@ -92,6 +96,8 @@ def nodes_xy(cfg: SimConfig, nodes=None, gateway=None, progress=None):
     risk = risk_layer_for(cfg) if _needs_risk(v) else None
     p = v["placement"]
     if p["strategy"] == "optimized":
+        if not optimizer_enabled():
+            raise GuardError("optimized placement is disabled on this server")
         return optimize_greedy(cfg, area, risk, gateway_xy(cfg, gateway), rng, progress)
     return place(p["strategy"], int(p["node_count"]), area, rng, risk, p["manual_nodes"], float(p["min_distance_m"])), None
 

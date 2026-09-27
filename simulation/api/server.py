@@ -42,7 +42,7 @@ def health():
 @app.get("/api/config/default")
 def default_config():
     cfg = service.make_config({})
-    return {"config": cfg.resolved(), "values": cfg.values(), "model_version": MODEL_VERSION, "notice": service.NOTICE, "limits": {"max_scenarios": service.max_scenarios()}}
+    return {"config": cfg.resolved(), "values": cfg.values(), "model_version": MODEL_VERSION, "notice": service.NOTICE, "limits": {"max_scenarios": service.max_scenarios(), "optimizer": service.optimizer_enabled()}}
 
 
 @app.post("/api/placement")
@@ -60,6 +60,8 @@ def placement(req: ConfigRequest):
 def job_placement(req: ConfigRequest):
     def validated():
         service.make_config(req.config)  # 422 / 400 before queueing
+        if (req.config.get("placement") or {}).get("strategy") == "optimized" and not service.optimizer_enabled():
+            raise service.GuardError("optimized placement is disabled on this server")
         return MANAGER.submit("placement", service.placement_job(req.config, req.gateway))
 
     job = _call(validated)

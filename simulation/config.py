@@ -189,7 +189,8 @@ class MonteCarlo(Section):
 
 
 class Optimized(Section):
-    candidate_spacing_m: Param = P(80.0, "assumed", "candidate lattice spacing")
+    candidate_spacing_m: Param = P(80.0, "assumed", "candidate lattice spacing (grows for large areas, see max_candidates)")
+    max_candidates: Param = P(600, "assumed", "cap on candidate positions; keeps the optimiser cost bounded")
     batch_scenarios: Param = P(2000, "assumed", "training scenarios used to score candidates")
     validation_scenarios: Param = P(2000, "assumed", "independent scenarios used for the stopping rule")
     max_nodes: Param = P(100, "assumed", "")

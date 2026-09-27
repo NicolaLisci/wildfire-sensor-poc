@@ -23,3 +23,11 @@ def test_results_dir_from_env(monkeypatch, tmp_path):
     r = TestClient(app).post("/api/simulate/montecarlo", json={"config": {"monte_carlo": {"scenarios": 50}}})
     assert r.status_code == 200
     assert (tmp_path / r.json()["run_id"] / "run.json").exists()
+
+
+def test_optimizer_can_be_switched_off(monkeypatch):
+    monkeypatch.setenv("SIM_OPTIMIZER", "off")
+    c = TestClient(app)
+    assert c.get("/api/config/default").json()["limits"]["optimizer"] is False
+    r = c.post("/api/jobs/placement", json={"config": {"placement": {"strategy": "optimized"}}})
+    assert r.status_code == 400 and "disabled" in r.json()["detail"]

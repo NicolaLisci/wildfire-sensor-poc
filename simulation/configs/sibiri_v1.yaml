@@ -524,7 +524,12 @@ placement:
     candidate_spacing_m:
       value: 80.0
       provenance: assumed
-      source: candidate lattice spacing
+      source: candidate lattice spacing (grows for large areas, see max_candidates)
+      note: ''
+    max_candidates:
+      value: 600
+      provenance: assumed
+      source: cap on candidate positions; keeps the optimiser cost bounded
       note: ''
     batch_scenarios:
       value: 2000

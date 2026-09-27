@@ -287,4 +287,6 @@ export const IT: Record<string, string> = {
   "Scoring candidate positions on validation fires: {d} of {n}": "Valutazione delle posizioni candidate sugli incendi di validazione: {d} di {n}",
   "{n} sensors placed, {p} of validation fires detected in time": "{n} sensori posizionati, {p} degli incendi di validazione rilevati in tempo",
   "Cancel": "Annulla",
+  "about {s} s left": "circa {s} s rimanenti",
+  "Reset to defaults": "Ripristina valori predefiniti",
 };

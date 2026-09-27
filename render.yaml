@@ -11,5 +11,7 @@ services:
     envVars:
       - key: SIM_MAX_SCENARIOS
         value: "20000"
+      - key: SIM_OPT_MAX_SCENARIOS
+        value: "800"
       - key: SIM_RESULTS_DIR
         value: /tmp/results
