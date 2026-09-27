@@ -22,10 +22,13 @@ parametric models**. Its results are decision-support material and are
 never real predictions. Every model is behind an interface so that it can
 be replaced later (HYSPLIT, FARSITE/FlamMap/QUIC-Fire, ns-3 LoRaWAN).
 
-Baseline state of the repository: `simulation/simulator.py` is an empty
-placeholder and no `sibiri_v0.json` exists. V1 therefore creates the
-baseline (v0 config) and the new architecture together; the CLI in
-`simulation/simulator.py` becomes the compatibility entry point.
+Baseline state of the repository: `simulation/simulator.py` holds the v0
+Monte Carlo model (pure Python, JSON config `simulation/configs/sibiri_v0.json`,
+documented in `simulation/README.md`). V1 keeps v0 runnable and
+bit-identical: the v0 code moves to `simulation/legacy_v0.py`, the CLI in
+`simulation/simulator.py` dispatches on the config format (JSON → v0,
+YAML → V1), and a regression test pins the documented v0 baseline
+(25 hex nodes, seed 42, 10 000 scenarios → 27.2 % detected within 60 min).
 
 ## 2. Non-goals (V1)
 
@@ -76,10 +79,11 @@ simulation/
     README.md                   provenance of every file
     osm_features.geojson        roads / buildings / landuse from OSM (fetched by script)
   configs/
-    sibiri_v0.yaml              baseline: uniform ignition, fixed wind, hex placement
+    sibiri_v0.json              existing v0 baseline (unchanged)
     sibiri_v1.yaml              full V1 defaults
   results/                      saved runs (git-ignored, .gitkeep)
-  simulator.py                  CLI: run a config, save results
+  simulator.py                  CLI: dispatches JSON config → v0, YAML config → V1
+  legacy_v0.py                  unchanged v0 model kept for comparison
 scripts/
   fetch_osm_sibiri.py           Overpass download → data/sibiri/osm_features.geojson
 tests/                          pytest (unit per module + API)
