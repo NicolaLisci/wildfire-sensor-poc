@@ -40,3 +40,20 @@ def test_climatology_is_fetched_on_demand_and_then_used(tmp_path, monkeypatch):
 def test_climatology_job_is_refused_without_credentials(monkeypatch):
     monkeypatch.setattr(era5, "can_fetch", lambda: False)
     assert TestClient(app).post("/api/jobs/climatology", json={"lat": 10.0, "lon": 10.0}).status_code == 400
+
+
+def test_montecarlo_job_fetches_a_missing_climatology_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(era5, "CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(era5, "fetch_climatology", _fake_fetch)
+    monkeypatch.setattr(era5, "can_fetch", lambda: True)
+    c = TestClient(app)
+    body = {"config": {"area": {"center_lat": 44.3, "center_lon": -120.1}, "weather": {"model": "era5"}, "monte_carlo": {"scenarios": 100}}}
+    r = c.post("/api/jobs/montecarlo", json=body)
+    assert r.status_code == 200, r.text
+    for _ in range(200):
+        j = c.get(f"/api/jobs/{r.json()['job_id']}").json()
+        if j["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    assert j["status"] == "done", j
+    assert any(d["source_id"] == "ERA5-LAND-TS" for d in j["result"]["results"]["data_sources"])

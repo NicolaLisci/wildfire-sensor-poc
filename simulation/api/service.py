@@ -42,11 +42,22 @@ def make_config(partial: dict | None) -> SimConfig:
     except ValueError as e:
         raise GuardError(str(e)) from e
     if v["weather"]["model"] == "era5":
-        from simulation.core.era5 import find_climatology
+        from simulation.core.era5 import can_fetch, find_climatology
 
-        if find_climatology(float(v["area"]["center_lat"]), float(v["area"]["center_lon"])) is None:
-            raise GuardError("no local ERA5 climatology for this study area yet")
+        if find_climatology(float(v["area"]["center_lat"]), float(v["area"]["center_lon"])) is None and not can_fetch():
+            raise GuardError("no local ERA5 climatology for this study area and no Copernicus credentials to download one")
     return cfg
+
+
+def prepare_data(partial, progress=None) -> None:
+    """Download what a run needs before taking the heavy-work lock (network waits)."""
+    v = make_config(partial).values()
+    if v["weather"]["model"] == "era5":
+        from simulation.core.era5 import ensure_climatology
+
+        if progress:
+            progress({"phase": "copernicus", "done": 0, "total": 1})
+        ensure_climatology(float(v["area"]["center_lat"]), float(v["area"]["center_lon"]))
 
 
 def climatology_from(m: dict | None) -> dict | None:
@@ -187,6 +198,7 @@ def main_risks(cfg: SimConfig) -> list[dict]:
 
 
 def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None, progress=None) -> dict:
+    prepare_data(partial)  # no-op when the data are already there
     cfg = make_config(partial)
     _check(cfg, n_scenarios)
     v = cfg.values()

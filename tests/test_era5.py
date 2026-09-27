@@ -50,8 +50,11 @@ def test_bundled_sibiri_climatology_drives_the_monte_carlo():
     assert 0 <= r["metrics"]["p_alert_within_target"] <= 1
 
 
-def test_era5_elsewhere_without_climatology_is_a_clear_error():
+def test_era5_elsewhere_without_climatology_is_a_clear_error(monkeypatch):
     from simulation.api import service
+    from simulation.core import era5
+
+    monkeypatch.setattr(era5, "can_fetch", lambda: False)  # a server without Copernicus credentials
 
     with pytest.raises(service.GuardError):
         service.montecarlo({"weather": {"model": "era5"}, "area": {"center_lat": 60.0, "center_lon": 25.0}, "monte_carlo": {"scenarios": 100}}, save=False)

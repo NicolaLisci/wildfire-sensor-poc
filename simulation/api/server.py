@@ -81,10 +81,23 @@ def _submit(kind: str, validate, run):
     return {"job_id": job.id, "status": job.status}
 
 
+def _with_data(partial, heavy_fn):
+    """Job body: download missing data outside the heavy lock, then compute under it."""
+    def run(progress):
+        service.prepare_data(partial, progress)
+        with HEAVY:
+            return heavy_fn(progress)
+    return run
+
+
 @app.post("/api/jobs/montecarlo")
 def job_montecarlo(req: ConfigRequest):
-    return _submit("montecarlo", lambda: service.check_request(req.config),
-                   lambda progress: service.montecarlo(req.config, req.nodes, req.gateway, req.label, progress=progress))
+    def go():
+        service.check_request(req.config)
+        return MANAGER.submit("montecarlo", _with_data(req.config, lambda progress: service.montecarlo(req.config, req.nodes, req.gateway, req.label, progress=progress)), heavy=False)
+
+    job = _call(go)
+    return {"job_id": job.id, "status": job.status}
 
 
 @app.post("/api/jobs/sensitivity")
