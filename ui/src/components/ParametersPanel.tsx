@@ -10,17 +10,16 @@ interface Props {
   busy: string | null;
   nodeCount: number;
   showScenarios?: boolean;
-  runLabel?: string;
 }
 
 const PLACEMENTS: Placement[] = ["hex", "square", "random", "risk_based", "optimized"];
 const PLACEMENT_LABEL: Record<Placement, string> = { hex: "Hexagonal grid", square: "Square grid", random: "Random", risk_based: "Near roads and buildings", optimized: "Optimized (greedy)" };
 
-export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true, runLabel }: Props) {
+export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nodeCount, showScenarios = true }: Props) {
   const { t, n } = useI18n();
   const num = (k: keyof Params) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ [k]: Number(e.target.value) } as Partial<Params>);
   return (
-    <form className="params" onSubmit={(e) => { e.preventDefault(); onRun(); }}>
+    <form id="params-form" className="params" onSubmit={(e) => { e.preventDefault(); onRun(); }}>
       <fieldset>
         <legend>{t("Area and network")}</legend>
         <label>
@@ -126,9 +125,15 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
           </label>
         )}
       </fieldset>
-      <button type="submit" className="primary" disabled={!!busy || nodeCount === 0}>
-        {busy === "run" ? t("Running…") : runLabel ?? t("Run simulation")}
-      </button>
     </form>
+  );
+}
+
+export function RunButton({ busy, nodeCount, label }: { busy: string | null; nodeCount: number; label?: string }) {
+  const { t } = useI18n();
+  return (
+    <button type="submit" form="params-form" className="primary" disabled={!!busy || nodeCount === 0}>
+      {busy === "run" ? t("Running…") : label ?? t("Run simulation")}
+    </button>
   );
 }

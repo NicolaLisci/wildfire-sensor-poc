@@ -300,10 +300,7 @@ button.guide:hover { color: var(--ink); border-color: var(--ink-2); }
 .brand p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62ch; }
 .tabs { flex: 0 0 auto; }
 .tabs button { white-space: nowrap; }
-/* the run button stays reachable at the bottom of the panel */
-.params button[type="submit"] { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 14px -6px var(--panel); margin-top: 4px; }
-aside { padding-bottom: 0; }
-aside > *:last-child { margin-bottom: 16px; }
+
 @media (max-width: 900px) { .brand p { white-space: normal; } }
 
 /* sensor node page */
@@ -417,3 +414,29 @@ table.parts td:last-child, table.parts th:last-child { text-align: right; white-
 table.parts tbody tr { cursor: pointer; }
 table.parts tbody tr:hover { background: var(--bg); }
 table.parts tbody tr.row-selected { background: #e6ecfa; }
+
+/* right panel: scrolling content + a separate action bar */
+main > aside { padding: 0; overflow: hidden; display: flex; }
+.panel { position: relative; display: flex; flex-direction: column; min-height: 0; width: 100%; }
+.panel-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 18px 20px; scrollbar-width: thin; scrollbar-color: #b9c3b8 transparent; }
+.panel-scroll::-webkit-scrollbar { width: 8px; }
+.panel-scroll::-webkit-scrollbar-thumb { background: #b9c3b8; border-radius: 4px; }
+.panel-actions { flex: 0 0 auto; padding: 12px 18px 14px; border-top: 1px solid var(--line); background: var(--panel); }
+.more-below {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px; z-index: 3; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink-2); font-size: 0.8rem; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+}
+.panel:not(:has(.panel-actions)) .more-below { bottom: 12px; }
+.more-below:hover { color: var(--ink); }
+@media (max-width: 900px) {
+  main > aside { overflow: visible; }
+  .panel-scroll { overflow: visible; }
+  .more-below { display: none; }
+  .panel-actions { position: sticky; bottom: 0; }
+}
+
+/* drei <Html> badges live in z-index 0..10 (zIndexRange); overlays sit above them */
+.node3d-controls, .node3d-hint { z-index: 20; }
+.part-card { z-index: 30; }
+/* keep the tab bar inside the viewport on narrow screens (overrides .tabs flex above) */
+@media (max-width: 900px) { .tabs { flex: 1 1 100%; min-width: 0; max-width: 100%; } }

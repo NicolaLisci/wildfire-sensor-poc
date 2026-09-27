@@ -130,7 +130,7 @@ export function NodePage() {
   const provLabel = (p: Prov) => ({ literature: t("datasheet"), assumed: t("assumption"), measured: t("measured") })[p];
   const sel = PARTS.find((p) => p.n === selected) ?? null;
   const card = sel && (
-    <aside className="part-card" role="dialog" aria-label={t(sel.name)}>
+    <div className="part-card" role="dialog" aria-label={t(sel.name)}>
       <div className="part-card-head">
         <span className="part-num">{sel.n}</span>
         <h4>{t(sel.name)}</h4>
@@ -146,7 +146,7 @@ export function NodePage() {
         <button className="link" onClick={() => setSelected(sel.n === 1 ? PARTS.length : sel.n - 1)}>{t("Previous part")}</button>
         <button className="link" onClick={() => setSelected(sel.n === PARTS.length ? 1 : sel.n + 1)}>{t("Next part")}</button>
       </div>
-    </aside>
+    </div>
   );
 
   return (

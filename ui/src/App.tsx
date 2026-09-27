@@ -7,7 +7,8 @@ import { GridOverlay } from "./components/GridOverlay";
 import { LocationSearch } from "./components/LocationSearch";
 import { MapView, type Basemap } from "./components/MapView";
 import { NodePage } from "./components/NodePage";
-import { ParametersPanel } from "./components/ParametersPanel";
+import { ParametersPanel, RunButton } from "./components/ParametersPanel";
+import { ScrollPanel } from "./components/ScrollPanel";
 import { ResultsDrawer, ResultsSummary } from "./components/ResultsPanel";
 import { Sensitivity } from "./components/Sensitivity";
 import { SingleScenario } from "./components/SingleScenario";
@@ -228,6 +229,7 @@ export function App() {
         </div>
 
         <aside>
+          <ScrollPanel actions={tab === "mc" ? <RunButton busy={busy} nodeCount={nodes.length} /> : undefined}>
           {tab === "mc" && (
             <>
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
@@ -246,6 +248,7 @@ export function App() {
           {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}
           {tab !== "mc" && error && <p className="error">{error}</p>}
+          </ScrollPanel>
         </aside>
       </main>}
 

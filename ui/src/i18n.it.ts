@@ -278,4 +278,5 @@ export const IT: Record<string, string> = {
   "Drag to rotate, scroll to zoom. Click a number or a part for its details.": "Trascina per ruotare, scorri per lo zoom. Clicca un numero o una parte per i dettagli.",
   "Previous part": "Parte precedente",
   "Next part": "Parte successiva",
+  "More settings below": "Altri parametri sotto",
 };
