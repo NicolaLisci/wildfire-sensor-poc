@@ -27,9 +27,10 @@ const KNOBS: Knob[] = [
 export function Sensitivity({ params, config, nodes, gateway }: { params: Params; config: Cfg; nodes: LatLon[]; gateway: LatLon }) {
   const { t, n, pct, eur, min } = useI18n();
   const [knob, setKnob] = useState<Knob>(KNOBS[0]);
-  const [lo, setLo] = useState(KNOBS[0].min);
-  const [hi, setHi] = useState(KNOBS[0].max);
-  const [steps, setSteps] = useState(7);
+  // text state: fields can be emptied while typing; values are parsed on run
+  const [lo, setLo] = useState(String(KNOBS[0].min));
+  const [hi, setHi] = useState(String(KNOBS[0].max));
+  const [steps, setSteps] = useState("7");
   const [scen, setScen] = useState(1000);
   const [rows, setRows] = useState<SensitivityRow[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,15 +39,20 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
   const pick = (k: string) => {
     const kn = KNOBS.find((x) => x.key === k)!;
     setKnob(kn);
-    setLo(kn.min);
-    setHi(kn.max);
+    setLo(String(kn.min));
+    setHi(String(kn.max));
     setRows(null);
   };
 
+  const num = (v: string) => Number(v.replace(",", "."));
   const go = async () => {
+    const a = num(lo), b = num(hi), k = num(steps);
+    if (lo.trim() === "" || !Number.isFinite(a)) return setError(t("From: enter a number"));
+    if (hi.trim() === "" || !Number.isFinite(b)) return setError(t("To: enter a number"));
+    if (steps.trim() === "" || !Number.isInteger(k) || k < 2 || k > 15) return setError(t("Steps: enter a whole number between 2 and 15"));
     setBusy(true);
     setError(null);
-    const vals = Array.from({ length: steps }, (_, i) => lo + ((hi - lo) * i) / Math.max(steps - 1, 1)).map((v) => (knob.key === "placement.node_count" ? Math.round(v) : +v.toPrecision(4)));
+    const vals = Array.from({ length: k }, (_, i) => a + ((b - a) * i) / (k - 1)).map((v) => (knob.key === "placement.node_count" ? Math.round(v) : +v.toPrecision(4)));
     try {
       const r = await api.sensitivity(config, nodes, gateway, knob.key, vals, scen);
       setRows(r.rows);
@@ -67,9 +73,9 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
         </select>
       </label>
       <div className="row">
-        <label><span>{t("From value")}</span><input type="number" value={lo} step="any" onChange={(e) => setLo(Number(e.target.value))} /></label>
-        <label><span>{t("To value")}</span><input type="number" value={hi} step="any" onChange={(e) => setHi(Number(e.target.value))} /></label>
-        <label><span>{t("Steps")}</span><input type="number" min={2} max={15} value={steps} onChange={(e) => setSteps(Number(e.target.value))} /></label>
+        <label><span>{t("From value")}</span><input type="text" inputMode="decimal" value={lo} onChange={(e) => setLo(e.target.value)} /></label>
+        <label><span>{t("To value")}</span><input type="text" inputMode="decimal" value={hi} onChange={(e) => setHi(e.target.value)} /></label>
+        <label><span>{t("Steps")}</span><input type="text" inputMode="numeric" value={steps} onChange={(e) => setSteps(e.target.value)} /></label>
       </div>
       <label>
         <span>{t("Scenarios per step")}</span>

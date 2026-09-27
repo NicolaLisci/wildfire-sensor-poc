@@ -289,4 +289,7 @@ export const IT: Record<string, string> = {
   "Cancel": "Annulla",
   "about {s} s left": "circa {s} s rimanenti",
   "Reset to defaults": "Ripristina valori predefiniti",
+  "From: enter a number": "Da: inserisci un numero",
+  "To: enter a number": "A: inserisci un numero",
+  "Steps: enter a whole number between 2 and 15": "Passi: inserisci un numero intero tra 2 e 15",
 };
