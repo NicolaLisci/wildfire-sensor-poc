@@ -1,0 +1,101 @@
+"""FastAPI app. Run with ``make run`` (uvicorn simulation.api.server:app)."""
+from __future__ import annotations
+
+import os
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+
+from simulation import MODEL_VERSION
+from simulation.api import service
+from simulation.api.schemas import CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
+from simulation.core import monte_carlo
+
+app = FastAPI(title="Wildfire Sensor Network Simulator", version=MODEL_VERSION)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"], allow_headers=["*"])
+
+
+def _call(fn, *a, **kw):
+    try:
+        return fn(*a, **kw)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False)) from e
+    except NotImplementedError as e:
+        raise HTTPException(status_code=501, detail=str(e)) from e
+    except service.GuardError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True, "model_version": MODEL_VERSION}
+
+
+@app.get("/api/config/default")
+def default_config():
+    cfg = service.make_config({})
+    return {"config": cfg.resolved(), "values": cfg.values(), "model_version": MODEL_VERSION, "notice": service.NOTICE}
+
+
+@app.post("/api/placement")
+def placement(req: ConfigRequest):
+    def go():
+        cfg = service.make_config(req.config)
+        xy, trace = service.nodes_xy(cfg, None, req.gateway)
+        return {"nodes": service.to_latlon(cfg, xy), "trace": trace}
+
+    return _call(go)
+
+
+@app.post("/api/simulate/montecarlo")
+def simulate_montecarlo(req: ConfigRequest):
+    return _call(service.montecarlo, req.config, req.nodes, req.gateway, req.label)
+
+
+@app.post("/api/simulate/single")
+def simulate_single(req: SingleRequest):
+    return _call(service.single, req.config, req.ignition, req.nodes, req.gateway, req.frame_every_s, req.grid_cell_m)
+
+
+@app.post("/api/sensitivity")
+def sensitivity(req: SensitivityRequest):
+    return _call(service.sensitivity, req.config, req.parameter, req.values, req.nodes, req.gateway, req.scenarios)
+
+
+@app.post("/api/compare")
+def compare(req: CompareRequest):
+    return _call(service.compare, [c.model_dump() for c in req.configs], req.scenarios)
+
+
+@app.post("/api/layers/risk")
+def layer_risk(req: ConfigRequest):
+    return _call(service.risk_grid, req.config)
+
+
+@app.post("/api/layers/radio")
+def layer_radio(req: ConfigRequest):
+    return _call(service.radio_grid, req.config, req.gateway)
+
+
+@app.get("/api/runs")
+def runs():
+    return monte_carlo.list_runs(service.RESULTS_DIR)
+
+
+@app.get("/api/runs/{run_id}")
+def run(run_id: str):
+    try:
+        return monte_carlo.load_run(run_id, service.RESULTS_DIR)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail="run not found") from e
+
+
+_DIST = os.path.join(os.path.dirname(__file__), "..", "..", "ui", "dist")
+if os.path.isdir(_DIST):
+    app.mount("/", StaticFiles(directory=_DIST, html=True), name="ui")

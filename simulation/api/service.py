@@ -1,0 +1,176 @@
+"""Pure functions behind the API endpoints (testable without HTTP)."""
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+
+from simulation.config import SimConfig
+from simulation.core.factory import build_models, study_area
+from simulation.core.monte_carlo import NOTICE, RESULTS_DIR, MonteCarloRunner, _jsonable, result_dict, save_run  # noqa: F401
+from simulation.core.single import run_single
+from simulation.core.terrain import build_risk_layer
+from simulation.optimization.placement import optimize_greedy, place
+
+MAX_SCENARIOS = 100_000
+_RISK_CACHE: dict = {}
+
+
+class GuardError(ValueError):
+    """Request outside the allowed envelope (HTTP 400)."""
+
+
+def make_config(partial: dict | None) -> SimConfig:
+    return SimConfig.from_dict(copy.deepcopy(partial or {}))
+
+
+def risk_layer_for(cfg: SimConfig):
+    v = cfg.values()
+    key = (v["area"]["center_lat"], v["area"]["center_lon"], v["area"]["radius_m"], v["area"]["risk_cell_m"], repr(v["ignition"]["risk_weights"]), repr(v["ignition"]["risk_scales"]))
+    if key not in _RISK_CACHE:
+        _RISK_CACHE[key] = build_risk_layer(study_area(v), v)
+    return _RISK_CACHE[key]
+
+
+def _needs_risk(v: dict) -> bool:
+    return v["ignition"]["model"] == "risk_based" or v["placement"]["strategy"] == "risk_based"
+
+
+def gateway_xy(cfg: SimConfig, gateway=None) -> np.ndarray:
+    v = cfg.values()
+    frame = study_area(v).frame
+    lat, lon = gateway if gateway else (v["radio"]["gateway_lat"], v["radio"]["gateway_lon"])
+    return np.array(frame.to_xy(lat, lon), dtype=float)
+
+
+def nodes_xy(cfg: SimConfig, nodes=None, gateway=None):
+    """Nodes from the request (lat/lon) or from the configured strategy."""
+    v = cfg.values()
+    area = study_area(v)
+    if nodes is not None:
+        ll = np.asarray(nodes, dtype=float).reshape(-1, 2)
+        if not len(ll):
+            return np.zeros((0, 2)), None
+        x, y = area.frame.to_xy(ll[:, 0], ll[:, 1])
+        return np.column_stack([np.atleast_1d(x), np.atleast_1d(y)]), None
+    rng = np.random.default_rng(int(v["seed"]))
+    risk = risk_layer_for(cfg) if _needs_risk(v) else None
+    p = v["placement"]
+    if p["strategy"] == "optimized":
+        return optimize_greedy(cfg, area, risk, gateway_xy(cfg, gateway), rng)
+    return place(p["strategy"], int(p["node_count"]), area, rng, risk, p["manual_nodes"], float(p["min_distance_m"])), None
+
+
+def to_latlon(cfg: SimConfig, xy: np.ndarray) -> list[list[float]]:
+    frame = study_area(cfg.values()).frame
+    if not len(xy):
+        return []
+    lat, lon = frame.to_latlon(xy[:, 0], xy[:, 1])
+    return [[round(float(a), 7), round(float(b), 7)] for a, b in zip(np.atleast_1d(lat), np.atleast_1d(lon))]
+
+
+def _check(cfg: SimConfig, n: int | None = None):
+    n = int(n if n is not None else cfg.values()["monte_carlo"]["scenarios"])
+    if n > MAX_SCENARIOS or n < 1:
+        raise GuardError(f"scenarios must be between 1 and {MAX_SCENARIOS}")
+    build_models(cfg.values(), study_area(cfg.values()))  # raises NotImplementedError for stub adapters
+
+
+def montecarlo(partial, nodes=None, gateway=None, label="ui", save=True, n_scenarios=None) -> dict:
+    cfg = make_config(partial)
+    _check(cfg, n_scenarios)
+    v = cfg.values()
+    gw = gateway_xy(cfg, gateway)
+    xy, trace = nodes_xy(cfg, nodes, gateway)
+    risk = risk_layer_for(cfg) if v["ignition"]["model"] == "risk_based" else None
+    result = MonteCarloRunner(cfg, xy, gw, risk).run(n_scenarios=n_scenarios)
+    out = {"results": result_dict(result, cfg, xy, gw), "notice": NOTICE, "trace": trace}
+    if save:
+        out["run_id"] = save_run(result, cfg, xy, gw, out_dir=RESULTS_DIR, label=label)
+    return out
+
+
+def single(partial, ignition, nodes=None, gateway=None, frame_every_s=60.0, grid_cell_m=25.0) -> dict:
+    cfg = make_config(partial)
+    _check(cfg, 1)
+    area = study_area(cfg.values())
+    ix, iy = area.frame.to_xy(ignition[0], ignition[1])
+    xy, _ = nodes_xy(cfg, nodes, gateway)
+    out = run_single(cfg, xy, gateway_xy(cfg, gateway), (ix, iy), frame_every_s, max(float(grid_cell_m), 10.0))
+    out["nodes"] = to_latlon(cfg, xy)
+    return out
+
+
+def _set_dotted(d: dict, dotted: str, value) -> dict:
+    d = copy.deepcopy(d)
+    cur = d
+    keys = dotted.split(".")
+    for k in keys[:-1]:
+        cur = cur.setdefault(k, {})
+    cur[keys[-1]] = value
+    return d
+
+
+def sensitivity(partial, parameter: str, values: list, nodes=None, gateway=None, scenarios=1000) -> dict:
+    rows = []
+    replace_nodes = parameter.startswith("placement.")
+    for val in values:
+        p = _set_dotted(partial or {}, parameter, val)
+        res = montecarlo(p, None if replace_nodes else nodes, gateway, save=False, n_scenarios=int(scenarios))["results"]
+        m = res["metrics"]
+        rows.append({
+            "value": val,
+            "p_within_target": m["p_within"][str(int(m["target_minutes"]))],
+            "p_detection": m["p_detection"],
+            "median_min": m["median_min"],
+            "p_alert": m["p_alert"],
+            "n_nodes": m["n_nodes"],
+            "cost_total": res["cost"]["total"],
+        })
+    return {"parameter": parameter, "rows": rows, "notice": NOTICE}
+
+
+def compare(configs: list, scenarios=2000) -> dict:
+    rows = []
+    for c in configs:
+        res = montecarlo(c["config"], c.get("nodes"), c.get("gateway"), label=f"compare:{c['name']}", save=True, n_scenarios=int(scenarios))
+        m, cost = res["results"]["metrics"], res["results"]["cost"]
+        rows.append({
+            "name": c["name"],
+            "run_id": res.get("run_id"),
+            "nodes": m["n_nodes"],
+            "cost_total": cost["total"],
+            "cost_per_km2": cost["per_km2"],
+            "coverage_share": m["coverage_share"],
+            "p_detection": m["p_detection"],
+            "p_within_target": m["p_within"][str(int(m["target_minutes"]))],
+            "p_within": m["p_within"],
+            "median_min": m["median_min"],
+            "p90_min": m["p90_min"],
+            "p_alert": m["p_alert"],
+            "mean_pdr": m["mean_pdr"],
+        })
+    return {"rows": rows, "notice": NOTICE}
+
+
+def risk_grid(partial) -> dict:
+    cfg = make_config(partial)
+    layer = risk_layer_for(cfg)
+    xs, ys, vals = layer.grid
+    r = cfg.values()["area"]["radius_m"]
+    gx, gy = np.meshgrid(xs, ys)
+    vals = np.where(np.hypot(gx, gy) <= r, vals, np.nan)
+    return _jsonable({"xs": xs, "ys": ys, "values": vals.round(3), "provenance": layer.provenance})
+
+
+def radio_grid(partial, gateway=None, cell_m=50.0) -> dict:
+    cfg = make_config(partial)
+    v = cfg.values()
+    area = study_area(v)
+    models = build_models(v, area)
+    r = area.radius_m
+    xs = np.arange(-r + cell_m / 2.0, r, cell_m)
+    gx, gy = np.meshgrid(xs, xs)
+    pdr = models.radio.delivery_probability(np.column_stack([gx.ravel(), gy.ravel()]), gateway_xy(cfg, gateway)).reshape(gx.shape)
+    pdr = np.where(np.hypot(gx, gy) <= r, pdr, np.nan)
+    return _jsonable({"xs": xs, "ys": xs, "pdr": pdr.round(4), "provenance": "SimpleLoRaLink (log-distance + shadowing, flat terrain)"})
