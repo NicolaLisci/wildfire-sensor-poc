@@ -82,6 +82,7 @@ jobs:
           curl -fsS localhost:8000/ | grep -q '<div id="root">'
           curl -fsS -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' \
             -d '{"config":{"monte_carlo":{"scenarios":200}}}' | python3 -c "import json,sys; m=json.load(sys.stdin)['results']['metrics']; assert m['n_scenarios']==200; print(m['p_detection'])"
+          curl -fsS localhost:8000/api/config/default | python3 -c "import json,sys; assert json.load(sys.stdin)['limits']['optimizer'] is False"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' -d '{"config":{"monte_carlo":{"scenarios":20001}}}')" = 400
       - if: failure()
         run: docker logs sim

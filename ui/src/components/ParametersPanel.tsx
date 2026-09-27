@@ -64,6 +64,7 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
             {PLACEMENTS.filter((v) => optimizerEnabled || v !== "optimized").map((v) => <option key={v} value={v}>{t(PLACEMENT_LABEL[v])}</option>)}
           </select>
         </label>
+        {!optimizerEnabled && <p className="hint">{t("Optimized placement is off on this online version because the server is too slow. Run the simulator locally to use it.")}</p>}
         {p.placement === "optimized" ? (
           <label>
             <span>{t("Required detection within target")} <output>{Math.round(p.targetProbability * 100)}%</output></span>

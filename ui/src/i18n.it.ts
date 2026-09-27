@@ -292,4 +292,5 @@ export const IT: Record<string, string> = {
   "From: enter a number": "Da: inserisci un numero",
   "To: enter a number": "A: inserisci un numero",
   "Steps: enter a whole number between 2 and 15": "Passi: inserisci un numero intero tra 2 e 15",
+  "Optimized placement is off on this online version because the server is too slow. Run the simulator locally to use it.": "Il posizionamento ottimizzato è disattivato in questa versione online perché il server è troppo lento. Per usarlo avvia il simulatore in locale.",
 };

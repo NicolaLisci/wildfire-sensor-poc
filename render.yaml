@@ -11,6 +11,8 @@ services:
     envVars:
       - key: SIM_MAX_SCENARIOS
         value: "20000"
+      - key: SIM_OPTIMIZER
+        value: "off"  # ~160 s on the free CPU: run the optimizer locally (~14 s for 3 km)
       - key: SIM_OPT_MAX_SCENARIOS
         value: "800"
       - key: SIM_RESULTS_DIR

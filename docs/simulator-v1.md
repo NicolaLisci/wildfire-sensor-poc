@@ -41,6 +41,9 @@ Render Blueprint (free web service, Frankfurt, health check `/api/health`,
 | Variable | Default | Meaning |
 |---|---|---|
 | `SIM_MAX_SCENARIOS` | 100 000 locally, 20 000 in the image | max scenarios per request |
+| `SIM_OPTIMIZER` | on locally, `off` in the image | optimized placement; about 160 s on Render's free CPU, so off online |
+| `SIM_OPT_MAX_SCENARIOS` | none locally, 800 in the image | cap on optimizer training/validation scenarios |
+| `SIM_CELL_BUDGET` | 250 000 | cells held per computation chunk (memory bound) |
 | `SIM_RESULTS_DIR` | `simulation/results`, `/tmp/results` in the image | where run records are written |
 
 On the free plan the service sleeps after inactivity and the disk is
