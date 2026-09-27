@@ -65,6 +65,32 @@ study area + optional risk layer (OSM)
   -> metrics, heatmap, cost
 ```
 
+## Decision support
+
+Design: `docs/superpowers/specs/2026-09-27-decision-support-design.md`.
+
+- **Primary outcome**: end-to-end alerts within the target (detected in
+  time *and* delivered by radio), with a 95 % confidence interval.
+- **Precision presets**: Fast / Balanced / High run an adaptive Monte Carlo
+  that stops when the interval half-width reaches ±5 / ±2 / ±1 points (up
+  to 20 000 fires); an adaptive stop at N equals a fixed run of N.
+- **Funnel and failures**: detection in time → delivery given detection →
+  end-to-end; missed fires split into no detection, late detection, radio
+  non-delivery, also as a map layer.
+- **Main risks**: derived from parameter provenance (e.g. sensors not
+  field-calibrated, ground smoke fraction assumed, flat-terrain radio).
+- **Tornado and what to measure next**: each key assumption in
+  `uncertainty.ranges` at its low and high value with the same fires; the
+  ranking weights the effect by provenance.
+- **Robustness**: 16 assumption sets (Latin hypercube) × 500 fires: median
+  and 10th–90th percentile of the outcome.
+- **Feasibility**: target, required share and budget → the greedy
+  optimizer proposes the smallest network within budget, an adaptive
+  validation run gives the verdict (feasible / borderline / not feasible),
+  the limiting cause and a cost–probability curve.
+- **Study**: export/import of parameters, sensors, results and analyses as
+  one versioned JSON file.
+
 ## Metrics
 
 | Metric | Meaning |
@@ -73,7 +99,9 @@ study area + optional risk layer (OSM)
 | `p_within[T]` | share detected within T minutes |
 | `median_min`, `p90_min` | latency of the first alert, among detected scenarios |
 | `p_alert` | share where the alert also reaches the gateway: 1 − Π(1 − PDR) over detecting nodes |
-| `p_alert_within_target` | same, counting only nodes detecting within the target |
+| `p_alert_within_target` | **primary**: end-to-end alert within the target (detected in time and delivered) |
+| `ci95` | 95 % intervals: Wilson for proportions, CI of the mean for delivery probabilities |
+| `adaptive` | where an adaptive run stopped and why |
 | `coverage_share` | share of heatmap cells with P(detection < target) ≥ `detection.gap_threshold` |
 | heatmap | P(detection < target) by ignition cell; empty below `min_heatmap_samples` |
 | node contribution | share of first detections made by each node |
