@@ -223,6 +223,18 @@ class Cost(Section):
     gateway_eur: Param = P(250.0, "assumed", "indicative outdoor LoRa gateway")
 
 
+class Uncertainty(Section):
+    ranges: Param = P({
+        "plume.ground_fraction": {"low": 0.005, "high": 0.05},
+        "sensors.pms.gain": {"low": 0.5, "high": 1.5},
+        "sensors.pms.pm_threshold_ug_m3": {"low": 15.0, "high": 50.0},
+        "sensors.bme.voc_threshold": {"low": 15.0, "high": 60.0},
+        "fire.ros_ms": {"low": 0.02, "high": 0.12},
+        "radio.path_loss_exponent": {"low": 2.5, "high": 3.5},
+        "radio.shadowing_sigma_db": {"low": 4.0, "high": 10.0},
+    }, "assumed", "plausible ranges of the key assumptions, used by tornado and robustness analyses")
+
+
 class SimConfig(Section):
     area: Area = Area()
     ignition: Ignition = Ignition()
@@ -235,6 +247,7 @@ class SimConfig(Section):
     monte_carlo: MonteCarlo = MonteCarlo()
     placement: Placement = Placement()
     cost: Cost = Cost()
+    uncertainty: Uncertainty = Uncertainty()
     seed: Param = P(42, "assumed", "random seed")
 
     @classmethod

@@ -37,3 +37,8 @@ class NamedConfig(BaseModel):
 class CompareRequest(BaseModel):
     configs: list[NamedConfig]
     scenarios: int = 2000
+
+
+class AnalysisRequest(ConfigRequest):
+    scenarios: int = 1000
+    sets: int = 16

@@ -11,7 +11,8 @@ from pydantic import ValidationError
 from simulation import MODEL_VERSION
 from simulation.api import service
 from simulation.api.jobs import HEAVY, MANAGER
-from simulation.api.schemas import CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
+from simulation.api.schemas import AnalysisRequest, CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
+from simulation.core import analysis
 from simulation.core import monte_carlo
 
 app = FastAPI(title="Wildfire Sensor Network Simulator", version=MODEL_VERSION)
@@ -101,6 +102,22 @@ def job_compare(req: CompareRequest):
             service.check_request(c.config, req.scenarios)
 
     return _submit("compare", validate, lambda progress: service.compare([c.model_dump() for c in req.configs], req.scenarios, progress=progress))
+
+
+@app.post("/api/jobs/tornado")
+def job_tornado(req: AnalysisRequest):
+    return _submit("tornado", lambda: service.check_request(req.config, req.scenarios),
+                   lambda progress: analysis.tornado(req.config, req.nodes, req.gateway, req.scenarios, progress=progress))
+
+
+@app.post("/api/jobs/robustness")
+def job_robustness(req: AnalysisRequest):
+    def validate():
+        service.check_request(req.config, req.scenarios)
+        if not 2 <= req.sets <= 64:
+            raise service.GuardError("sets must be between 2 and 64")
+
+    return _submit("robustness", validate, lambda progress: analysis.robustness(req.config, req.nodes, req.gateway, req.sets, req.scenarios, progress=progress))
 
 
 @app.get("/api/jobs/{job_id}")
