@@ -440,3 +440,26 @@ main > aside { padding: 0; overflow: hidden; display: flex; }
 .part-card { z-index: 30; }
 /* keep the tab bar inside the viewport on narrow screens (overrides .tabs flex above) */
 @media (max-width: 900px) { .tabs { flex: 1 1 100%; min-width: 0; max-width: 100%; } }
+
+/* ---- fixed sizes: nothing resizes while the user interacts (e2e/stable-size.spec.ts) ---- */
+.wizard { height: min(640px, calc(100dvh - 32px)); display: flex; flex-direction: column; }
+.wizard-art { flex: 0 0 auto; }
+.wizard-dots { margin-top: auto; padding-top: 10px; }
+
+.wind-dial { width: 152px; }
+.dial-readout { white-space: normal; height: 2.4em; line-height: 1.2em; overflow: hidden; }
+@media (max-width: 480px) { .wind-dial { width: 124px; } }
+
+.results-chip { width: 520px; }
+.results-chip .chip-main { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.results-chip .chip-stale { position: absolute; top: -11px; left: 18px; background: #fff3d6; border: 1px solid #e8c77a; border-radius: 999px; padding: 0 8px; line-height: 1.5; }
+@media (max-width: 1100px) { .results-chip { width: auto; } }
+
+.map-legend { height: 276px; display: flex; flex-direction: column; }
+.legend-notes { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.smoke-legend { height: auto; }
+@media (max-width: 900px) { .map-legend { height: 240px; } .smoke-legend { height: auto; } }
+
+.part-card { height: 360px; max-height: calc(100% - 120px); display: flex; flex-direction: column; }
+.part-card dl { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.part-card-nav { margin-top: auto; }

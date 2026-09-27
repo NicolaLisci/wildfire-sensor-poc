@@ -202,6 +202,7 @@ export function App() {
                   <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
                 ))}
               </fieldset>
+              <div className="legend-notes">
               {layers.heatmap && hm && (
                 <div className="ramp">
                   <span>{t("P(detected within {m} min) by ignition cell", { m: params.target })}</span>
@@ -212,6 +213,7 @@ export function App() {
               {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
               {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
               {layers.radio && radio && <p className="legend-note">{t("Blue shading = lower delivery probability to the gateway")}</p>}
+              </div>
             </div>
           )}
 

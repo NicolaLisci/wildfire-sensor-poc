@@ -57,5 +57,6 @@ def test_run_record_contains_provenance_and_version(tmp_path):
     assert rec["seed"] == 42
     assert rec["config"]["fire"]["ef_pm25_g_per_kg"]["provenance"] == "literature"
     assert rec["git_sha"]
+    assert {"python", "numpy", "scipy", "platform"} <= set(rec["environment"])
     assert "not a prediction" in rec["notice"]
     assert load_run(run_id, out_dir=str(tmp_path))["run_id"] == run_id

@@ -64,3 +64,22 @@ def test_greedy_reaches_target_on_toy_case():
     assert trace[-1]["p_validation"] >= 0.5
     ps = [t["p_within_target"] for t in trace]
     assert all(b >= a - 1e-12 for a, b in zip(ps, ps[1:]))  # greedy is monotone
+
+
+@pytest.mark.parametrize("strategy", ["hex", "square"])
+@pytest.mark.parametrize("n", [7, 25, 40])
+def test_lattice_choice_is_stable_under_float_noise(strategy, n):
+    # ties on the outer ring must not be decided by 1-ULP differences, which
+    # vary between CPUs (a Mac and the Linux container gave different layouts)
+    a = place(strategy, n, StudyArea(39.479912, 8.571033, 1000.0), np.random.default_rng(0))
+    b = place(strategy, n, StudyArea(39.479912, 8.571033, 1000.0 * (1 + 1e-12)), np.random.default_rng(0))
+    key = lambda p: sorted(map(tuple, np.round(p, 3)))  # noqa: E731
+    assert key(a) == key(b)
+
+
+def test_hex_25_layout_is_pinned():
+    p = place("hex", 25, AREA, np.random.default_rng(0))
+    # symmetric under a 180° rotation: ties are broken by angle, not by rounding noise
+    q = sorted(map(tuple, np.round(p, 3)))
+    r = sorted(map(tuple, np.round(-p, 3)))
+    assert q == r

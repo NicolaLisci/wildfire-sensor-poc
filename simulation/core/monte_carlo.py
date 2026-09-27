@@ -159,6 +159,16 @@ class MonteCarloRunner:
         )
 
 
+def environment() -> dict:
+    """Interpreter, libraries and platform: needed to interpret a record later."""
+    import platform
+
+    import numpy
+    import scipy
+
+    return {"python": platform.python_version(), "numpy": numpy.__version__, "scipy": scipy.__version__, "platform": f"{platform.system()} {platform.machine()}"}
+
+
 def git_sha() -> str:
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, cwd=os.path.dirname(__file__)).stdout.strip() or "unknown"
@@ -216,6 +226,7 @@ def save_run(result: RunResult, cfg: SimConfig, nodes_xy, gateway_xy, out_dir: s
         "model_version": MODEL_VERSION,
         "git_sha": git_sha(),
         "seed": seed,
+        "environment": environment(),
         "notice": NOTICE,
         "config": _jsonable(resolved),
         "results": result_dict(result, cfg, nodes_xy, gateway_xy),

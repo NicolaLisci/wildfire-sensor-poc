@@ -45,9 +45,33 @@ def _fit(lattice, radius: float, n: int) -> np.ndarray:
             lo = mid
         else:
             hi = mid
-    p = lattice(inset, lo)
-    order = np.argsort(np.hypot(p[:, 0], p[:, 1]), kind="stable")
-    return p[order[:n]]
+    p = lattice(inset * (1 + 1e-9), lo)  # tolerance: boundary points must not depend on 1-ULP noise
+    return _take_rings(p, n)
+
+
+def _take_rings(p: np.ndarray, n: int) -> np.ndarray:
+    """First ``n`` lattice points by distance, platform-independent.
+
+    Distances and angles are rounded (1 µm, 1e-6 rad) so that ties are not
+    decided by floating-point noise, which differs between CPUs. Complete
+    rings are taken whole; on the last, partial ring the points are spread
+    evenly by angle, starting from north and going clockwise.
+    """
+    d = np.round(np.hypot(p[:, 0], p[:, 1]), 6)
+    ang = np.round(np.mod(np.arctan2(p[:, 0], p[:, 1]), 2 * np.pi), 6)  # 0 = north, clockwise
+    out: list[np.ndarray] = []
+    for r in np.unique(d):
+        ring = p[d == r]
+        ring = ring[np.lexsort((np.round(ring[:, 1], 6), ang[d == r]))]
+        need = n - sum(len(x) for x in out)
+        if need <= 0:
+            break
+        if len(ring) <= need:
+            out.append(ring)
+        else:
+            idx = np.floor(np.arange(need) * len(ring) / need + 1e-9).astype(int)
+            out.append(ring[idx])
+    return np.vstack(out)[:n]
 
 
 def poisson_weighted(n: int, radius: float, rng: np.random.Generator, weight_fn, min_distance: float, max_tries: int = 20000) -> np.ndarray:
