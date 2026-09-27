@@ -46,7 +46,7 @@ test("results summary keeps its size when inputs change", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
   const chip = page.locator(".results-chip");
-  await expect(chip).toContainText("rilevati");
+  await expect(chip).toContainText("allerte end-to-end");
   const before = await size(chip);
   await page.getByRole("radio", { name: "Casuale per incendio" }).click();
   await expect(chip).toContainText("input modificati");
@@ -56,7 +56,7 @@ test("results summary keeps its size when inputs change", async ({ page }) => {
 test("map layer box keeps its size when layers change", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
-  await expect(page.locator(".results-chip")).toContainText("rilevati");
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   const box = page.locator(".map-legend");
   const before = await size(box);
   for (const name of ["Buchi di copertura", "Inneschi simulati", "Heatmap di rilevamento"]) {

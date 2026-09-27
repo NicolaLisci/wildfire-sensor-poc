@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { runJob, type Partial as Cfg, type SensitivityRow } from "../api";
 import { ProgressButton } from "./ProgressButton";
+import { Tornado } from "./Tornado";
 import type { LatLon } from "../geo";
 import type { Params } from "../params";
 import { LineChart } from "./LineChart";
@@ -25,7 +26,7 @@ const KNOBS: Knob[] = [
   { key: "radio.path_loss_exponent", label: "Radio path-loss exponent", unit: "", min: 2, max: 4 },
 ];
 
-export function Sensitivity({ params, config, nodes, gateway }: { params: Params; config: Cfg; nodes: LatLon[]; gateway: LatLon }) {
+export function Sensitivity({ params, config, nodes, gateway, onResult }: { params: Params; config: Cfg; nodes: LatLon[]; gateway: LatLon; onResult?: (kind: "tornado" | "robustness", r: unknown) => void }) {
   const { t, n, pct, eur, min } = useI18n();
   const [knob, setKnob] = useState<Knob>(KNOBS[0]);
   // text state: fields can be emptied while typing; values are parsed on run
@@ -69,6 +70,8 @@ export function Sensitivity({ params, config, nodes, gateway }: { params: Params
 
   return (
     <div className="sensitivity">
+      <Tornado config={config} nodes={nodes} gateway={gateway} target={params.target} onResult={onResult} />
+      <h3 className="sweep-title">{t("Sweep one assumption")}</h3>
       <p className="hint">{t("Vary one assumption, keep everything else as set in the Monte Carlo tab, and see how detection within {m} min responds.", { m: params.target })}</p>
       <label>
         <span>{t("Parameter")}</span>

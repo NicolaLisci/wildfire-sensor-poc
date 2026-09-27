@@ -7,9 +7,12 @@ import { GridOverlay } from "./components/GridOverlay";
 import { LocationSearch } from "./components/LocationSearch";
 import { MapView, type Basemap } from "./components/MapView";
 import { NodePage } from "./components/NodePage";
+import { Feasibility } from "./components/Feasibility";
+import { makeStudy, parseStudy, studyFileName } from "./study";
 import { ParametersPanel, RunButton } from "./components/ParametersPanel";
 import { ScrollPanel } from "./components/ScrollPanel";
-import { ResultsDrawer, ResultsSummary } from "./components/ResultsPanel";
+import { CAUSE_COLOR, CAUSE_LABEL, ResultsDrawer, ResultsSummary } from "./components/ResultsPanel";
+import type { FailureCause } from "./api";
 import { Sensitivity } from "./components/Sensitivity";
 import { SingleScenario } from "./components/SingleScenario";
 import { WindDial } from "./components/WindDial";
@@ -22,13 +25,16 @@ import { MapTools, type Sheet } from "./components/MapTools";
 import { PHONE, useMedia } from "./useMedia";
 import type { JobProgress } from "./api";
 
-type Tab = "mc" | "single" | "sensitivity" | "compare" | "node";
-type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean };
-const TABS: Tab[] = ["mc", "single", "sensitivity", "compare", "node"];
+type Tab = "mc" | "feasibility" | "single" | "sensitivity" | "compare" | "node";
+type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean; failures: boolean };
+const TABS: Tab[] = ["mc", "feasibility", "single", "sensitivity", "compare", "node"];
+
+const CAUSE_RGB: [number, number, number, number][] = [[59, 74, 140, 190], [217, 154, 30, 190], [138, 79, 179, 190]];
+const causeColor = (v: number) => CAUSE_RGB[Math.round(v)] ?? [0, 0, 0, 0];
 
 export function App() {
   const { t, lang, setLang } = useI18n();
-  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
+  const TAB_LABEL: Record<Tab, string> = { mc: t("Monte Carlo"), feasibility: t("Feasibility"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
   const [tab, setTab] = useState<Tab>("mc");
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const center: LatLon = [params.centerLat, params.centerLon];
@@ -40,7 +46,7 @@ export function App() {
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Layers>({ heatmap: true, gaps: false, ignitions: false, risk: false, radio: false });
+  const [layers, setLayers] = useState<Layers>({ heatmap: true, gaps: false, ignitions: false, risk: false, radio: false, failures: false });
   const [risk, setRisk] = useState<Awaited<ReturnType<typeof api.risk>> | null>(null);
   const [radio, setRadio] = useState<Awaited<ReturnType<typeof api.radio>> | null>(null);
   const [trace, setTrace] = useState<MCResponse["trace"]>(null);
@@ -48,6 +54,25 @@ export function App() {
   const [singleOverlay, setSingleOverlay] = useState<React.ReactNode>(null);
   const [nodeStates, setNodeStates] = useState<("idle" | "rising" | "alert")[] | undefined>(undefined);
   const [selectedNode, setSelectedNode] = useState<number | null>(null);
+  const [analyses, setAnalyses] = useState<Record<string, unknown>>({});
+  const [studyMsg, setStudyMsg] = useState<string | null>(null);
+  const exportStudy = async () => {
+    const d = await api.defaults().catch(() => null);
+    const s = makeStudy({ model_version: d?.model_version ?? null, name: params.placeName, notes: "", params, nodes, gateway, last_run: run, analyses });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = studyFileName(s); a.click();
+    URL.revokeObjectURL(url);
+  };
+  const importStudy = async (file: File) => {
+    try {
+      const s = parseStudy(await file.text());
+      setParams(s.params); setNodes(s.nodes); setGateway(s.gateway); setRun(s.last_run); setAnalyses(s.analyses); setStale(false);
+      setStudyMsg(t("Study loaded: {n}", { n: s.name }));
+    } catch (e) {
+      setStudyMsg(t("Could not load the study: {e}", { e: (e as Error).message }));
+    }
+  };
   const [viewCenter, setViewCenter] = useState<LatLon | null>(null);
   const [basemap, setBasemap] = useState<Basemap>(() => { try { return (localStorage.getItem("basemap") as Basemap) || "street"; } catch { return "street"; } });
   const pickBasemap = (b: Basemap) => { setBasemap(b); try { localStorage.setItem("basemap", b); } catch { /* ignore */ } };
@@ -153,6 +178,19 @@ export function App() {
   };
 
   const hm = run?.results.heatmap;
+  // dominant failure cause per cell, encoded 0..2 (share of failures >= 0.5 of the cell's missing mass)
+  const failureGrid = useMemo(() => {
+    const fm = run?.results.failure_map;
+    if (!fm) return null;
+    const cs = fm.causes;
+    const values = fm.share[cs[0]].map((row, j) => row.map((_, i) => {
+      const v = cs.map((c) => fm.share[c][j][i] ?? NaN);
+      const tot = v.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+      if (!Number.isFinite(v[0]) || tot < 0.05) return null;
+      return v.indexOf(Math.max(...v));
+    }));
+    return { xs: fm.xs, ys: fm.ys, values };
+  }, [run]);
   const ignitionPoints = useMemo(() => {
     if (!run || !layers.ignitions) return undefined;
     const ig = run.results.ignitions;
@@ -177,7 +215,7 @@ export function App() {
     <>
       <fieldset className="layer-toggles">
         <legend>{t("Map layers")}</legend>
-        {([["heatmap", t("Detection heatmap")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
+        {([["heatmap", t("Detection heatmap")], ["failures", t("Why fires are missed")], ["gaps", t("Coverage gaps")], ["ignitions", t("Simulated ignitions")], ["risk", t("Ignition risk (OSM)")], ["radio", t("Weak radio coverage")]] as [keyof Layers, string][]).map(([k, l]) => (
           <label key={k}><input type="checkbox" checked={layers[k]} onChange={(e) => setLayers((s) => ({ ...s, [k]: e.target.checked }))} /> {l}</label>
         ))}
       </fieldset>
@@ -188,6 +226,9 @@ export function App() {
             <div className="ramp-bar" style={{ background: `linear-gradient(90deg, ${detectionRamp(6).map(rgba).join(",")})` }} />
             <div className="ramp-ticks"><span>0%</span><span>50%</span><span>100%</span></div>
           </div>
+        )}
+        {layers.failures && run?.results.failure_map && (
+          <p className="legend-note cause-legend">{(["no_detection", "late", "radio"] as FailureCause[]).map((c) => <span key={c}><i className="dot-key" style={{ background: CAUSE_COLOR[c] }} /> {t(CAUSE_LABEL[c])}</span>)}</p>
         )}
         {layers.ignitions && run && <p className="legend-note"><i className="dot-key dark" /> {t("detected within target")} <i className="dot-key red" /> {t("missed")}</p>}
         {layers.risk && risk && <p className="legend-note">{t("Risk source:")} {risk.provenance}</p>}
@@ -256,6 +297,7 @@ export function App() {
             {tab === "mc" && layers.risk && risk && <GridOverlay frame={FRAME} xs={risk.xs} ys={risk.ys} values={risk.values} color={riskColor} />}
             {tab === "mc" && layers.radio && radio && <GridOverlay frame={FRAME} xs={radio.xs} ys={radio.ys} values={radio.pdr} color={radioColor} />}
             {tab === "mc" && layers.heatmap && hm && <GridOverlay frame={FRAME} xs={hm.xs} ys={hm.ys} values={hm.p} color={detectionColor} opacity={0.85} />}
+            {tab === "mc" && layers.failures && failureGrid && <GridOverlay frame={FRAME} xs={failureGrid.xs} ys={failureGrid.ys} values={failureGrid.values} color={causeColor} opacity={0.8} />}
             {tab === "mc" && layers.gaps && run?.results.coverage_gaps.map(([x, y], i) => (
               <CircleMarker key={i} center={toLatLon(FRAME, x, y)} radius={4} pathOptions={{ color: "#C4321F", weight: 1.5, fill: false }}>
                 <Tooltip>{t("Coverage gap: below 50% detection within target")}</Tooltip>
@@ -306,6 +348,17 @@ export function App() {
               <LocationSearch placeName={params.placeName} viewCenter={viewCenter} onPick={moveStudyArea} />
               {!isSibiri(params) && <p className="hint caution">{t("Weather, fuel, emission and cost defaults are Mediterranean assumptions. Adjust them for this region.")}</p>}
               <ParametersPanel params={params} onChange={changeParams} onPlace={() => place()} onRun={runMC} busy={busy} nodeCount={nodes.length} maxScenarios={maxScenarios} optimizerEnabled={optimizerOn} job={job} onCancelJob={() => job && api.cancelJob(job.id)} />
+              <fieldset className="study">
+                <legend>{t("Study")}</legend>
+                <div className="study-buttons">
+                  <button type="button" className="secondary" onClick={exportStudy}>{t("Export study")}</button>
+                  <label className="secondary file-btn">
+                    {t("Import study")}
+                    <input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importStudy(f); e.target.value = ""; }} />
+                  </label>
+                </div>
+                <p className="hint">{studyMsg ?? t("Saves parameters, sensors, gateway, last results and analyses in one file you can reopen later.")}</p>
+              </fieldset>
               {trace && trace.length > 0 && (
                 <p className="hint optimizer">
                   {t("Optimizer: {n} sensors reach {p} within {m} min on validation fires.", { n: trace[trace.length - 1].n, p: `${(trace[trace.length - 1].p_validation * 100).toFixed(1)}%`, m: params.target })}
@@ -316,7 +369,12 @@ export function App() {
           {tab === "single" && (
             <SingleScenario params={params} config={config} nodes={nodes} gateway={gateway} ignition={ignition} selectedNode={selectedNode} onParams={changeParams} onOverlay={setSingleOverlay} onNodeStates={setNodeStates} onSelectNode={setSelectedNode} playerTarget={mapFull ? overlayEl : null} />
           )}
-          {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} />}
+          {tab === "feasibility" && (
+            <Feasibility params={params} config={config} gateway={gateway} optimizerEnabled={optimizerOn}
+              onApply={(ns) => { setNodes(ns); setParams((q) => ({ ...q, placement: "hex" })); touch(); }}
+              onResult={(r) => setAnalyses((a) => ({ ...a, feasibility: r }))} />
+          )}
+          {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} onResult={(k, r) => setAnalyses((a) => ({ ...a, [k]: r }))} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}
           {tab !== "mc" && error && <p className="error">{error}</p>}
           </ScrollPanel>

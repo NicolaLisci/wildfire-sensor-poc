@@ -11,7 +11,7 @@ test("phone: map goes full screen during a Monte Carlo run and back", async ({ p
   expect(Math.round(box!.width)).toBe(390);
   expect(Math.round(box!.height)).toBe(844);
   await page.locator(".map-full-actions").getByRole("button", { name: "Lancia simulazione" }).click();
-  await expect(page.locator(".results-chip")).toContainText("rilevati");
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   await page.getByRole("button", { name: "Esci dallo schermo intero" }).click();
   expect(Math.round((await page.locator(".map-wrap").boundingBox())!.height)).toBeLessThan(844);
 });

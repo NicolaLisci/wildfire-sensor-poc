@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function open(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Salta" }).click();
+  await expect(page.locator(".leaflet-marker-icon .node")).toHaveCount(25);
+}
+
+test("results lead with the end-to-end outcome, its confidence and the funnel", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  const chip = page.locator(".results-chip");
+  await expect(chip).toContainText("allerte end-to-end entro 10 min");
+  await expect(chip).toContainText("±");
+  await chip.getByRole("button", { name: "Dettagli" }).click();
+  const drawer = page.getByRole("dialog", { name: "Risultati della simulazione" });
+  await expect(drawer.locator(".outcome")).toContainText("IC 95%");
+  await expect(drawer.locator(".outcome")).toContainText("fermato"); // adaptive precision is the default
+  await expect(drawer.locator(".funnel")).toContainText("Allerta end-to-end");
+  await expect(drawer.locator(".risks")).toContainText("non è calibrata sul campo");
+});
+
+test("failure-cause layer shows its legend", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Lancia simulazione" }).click();
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
+  await page.getByLabel("Perché gli incendi vengono persi").check();
+  await expect(page.locator(".cause-legend")).toContainText("Allerta non consegnata via radio");
+});
+
+test("tornado ranks the assumptions and lists what to measure next", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page);
+  await page.getByRole("tab", { name: "Sensibilità" }).click();
+  await page.getByRole("button", { name: "Classifica le assunzioni" }).click();
+  await expect(page.locator(".tornado-rows li")).toHaveCount(7, { timeout: 150_000 });
+  await expect(page.locator(".priorities li").first()).toContainText(/ALTA|MEDIA|BASSA/);
+});
+
+test("feasibility gives a verdict and puts the network on the map", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page);
+  await page.getByRole("tab", { name: "Fattibilità" }).click();
+  await page.getByLabel("Budget (€)").fill("4000");
+  await page.getByRole("button", { name: "Verifica la fattibilità" }).click();
+  await expect(page.locator(".verdict-badge")).toHaveText(/Fattibile|Al limite|Non fattibile/, { timeout: 220_000 });
+  await expect(page.locator(".verdict")).toContainText("IC 95%");
+});
+
+test("a study can be exported and imported back", async ({ page }) => {
+  await open(page);
+  await page.locator("label", { hasText: "Raggio di studio" }).locator("input[type=range]").fill("1500");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Esporta studio" }).click()]);
+  const path = await download.path();
+  expect(download.suggestedFilename()).toMatch(/\.study\.json$/);
+  await page.reload();
+  await expect(page.locator("label", { hasText: "Raggio di studio" }).locator("output")).toHaveText("1.000 m");
+  await page.locator(".file-btn input[type=file]").setInputFiles(path!);
+  await expect(page.locator(".study .hint")).toContainText("Studio caricato");
+  await expect(page.locator("label", { hasText: "Raggio di studio" }).locator("output")).toHaveText("1.500 m");
+});

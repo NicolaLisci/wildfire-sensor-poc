@@ -20,7 +20,7 @@ test("Monte Carlo run shows the summary and the details on demand", async ({ pag
   await open(page);
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
   const chip = page.locator(".results-chip");
-  await expect(chip).toContainText("rilevati entro 10 min");
+  await expect(chip).toContainText("allerte end-to-end entro 10 min");
   await chip.getByRole("button", { name: "Dettagli" }).click();
   const drawer = page.getByRole("dialog", { name: "Risultati della simulazione" });
   await expect(drawer).toContainText("Salvato come run");
@@ -45,7 +45,7 @@ test("phone layout has no horizontal overflow", async ({ page }) => {
 test("map layer toggles do not move when layers are enabled", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
-  await expect(page.locator(".results-chip")).toContainText("rilevati");
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   const tops = () => page.locator(".layer-toggles input").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   const before = await tops();
   for (const name of ["Buchi di copertura", "Inneschi simulati"]) await page.getByLabel(name).check();
@@ -104,9 +104,10 @@ test.describe("sensor node page", () => {
 test("a long Monte Carlo run shows its progress as a percentage", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
+  await page.getByLabel("Precisione").selectOption("fixed");
   await page.getByLabel("Scenari").selectOption("100000");
   await page.getByRole("button", { name: "Lancia simulazione" }).click();
   await expect(page.locator(".panel-actions button")).toHaveText(/Simulazione in corso… \d+%/);
   await expect(page.locator(".results-chip.running")).toContainText("%");
-  await expect(page.locator(".results-chip")).toContainText("rilevati entro 10 min", { timeout: 110_000 });
+  await expect(page.locator(".results-chip")).toContainText("allerte end-to-end entro 10 min", { timeout: 110_000 });
 });

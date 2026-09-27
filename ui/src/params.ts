@@ -4,6 +4,8 @@ export const SIBIRI = { lat: 39.479912, lon: 8.571033, name: "Sibiri, Sardinia" 
 
 export type Placement = "hex" | "square" | "random" | "risk_based" | "optimized";
 export type NodeType = "fusion" | "pms5003" | "bme688";
+export type Precision = "fast" | "balanced" | "high" | "fixed";
+export const HALF_WIDTH: Record<Exclude<Precision, "fixed">, number> = { fast: 0.05, balanced: 0.02, high: 0.01 };
 
 export interface Params {
   centerLat: number;
@@ -24,6 +26,7 @@ export interface Params {
   target: number;
   targetProbability: number;
   scenarios: number;
+  precision: Precision;
 }
 
 export const DEFAULT_PARAMS: Params = {
@@ -45,6 +48,7 @@ export const DEFAULT_PARAMS: Params = {
   target: 10,
   targetProbability: 0.9,
   scenarios: 10000,
+  precision: "balanced",
 };
 
 /** Partial V1 config sent to the API; every value set here is recorded as an assumption. */
@@ -56,7 +60,9 @@ export function toConfig(p: Params): Partial {
     plume: { ground_fraction: p.groundFraction },
     sensors: { node_type: p.nodeType, pms: { pm_threshold_ug_m3: p.pmThreshold, gain: p.pmGain }, bme: { voc_threshold: p.vocThreshold } },
     detection: { target_minutes: p.target },
-    monte_carlo: { scenarios: p.scenarios },
+    monte_carlo: p.precision === "fixed"
+      ? { mode: "fixed", scenarios: p.scenarios }
+      : { mode: "adaptive", target_half_width: HALF_WIDTH[p.precision], min_scenarios: 500, max_scenarios: 20000 },
     placement: { strategy: p.placement, node_count: p.nodeCount, optimized: { target_probability: p.targetProbability } },
   };
 }

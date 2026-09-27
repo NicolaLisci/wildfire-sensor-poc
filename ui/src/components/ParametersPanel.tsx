@@ -159,12 +159,27 @@ export function ParametersPanel({ params: p, onChange, onPlace, onRun, busy, nod
           <input type="range" min={2} max={30} step={1} value={p.target} onChange={num("target")} />
         </label>
         {showScenarios && (
-          <label>
-            <span>{t("Scenarios")}</span>
-            <select value={p.scenarios} onChange={num("scenarios")}>
-              {[100, 1000, 10000, 100000].filter((v) => v <= maxScenarios).map((v) => <option key={v} value={v}>{n(v)}</option>)}
-            </select>
-          </label>
+          <>
+            <label>
+              <span>{t("Precision")}</span>
+              <select value={p.precision} onChange={(e) => onChange({ precision: e.target.value as Params["precision"] })}>
+                <option value="fast">{t("Fast (± 5 points)")}</option>
+                <option value="balanced">{t("Balanced (± 2 points)")}</option>
+                <option value="high">{t("High confidence (± 1 point)")}</option>
+                <option value="fixed">{t("Fixed number of fires")}</option>
+              </select>
+            </label>
+            {p.precision === "fixed" ? (
+              <label>
+                <span>{t("Scenarios")}</span>
+                <select value={p.scenarios} onChange={num("scenarios")}>
+                  {[100, 1000, 10000, 100000].filter((v) => v <= maxScenarios).map((v) => <option key={v} value={v}>{n(v)}</option>)}
+                </select>
+              </label>
+            ) : (
+              <p className="hint">{t("Simulates more fires until the end-to-end result is known within the chosen margin, up to 20,000.")}</p>
+            )}
+          </>
         )}
       </fieldset>
     </form>

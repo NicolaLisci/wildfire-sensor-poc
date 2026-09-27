@@ -15,7 +15,11 @@ export interface Metrics {
   target_minutes: number;
   mean_pdr: number | null;
   coverage_share: number;
+  ci95?: { confidence: number; p_detection: [number, number]; p_within: Record<string, [number, number]>; p_alert: [number, number]; p_alert_within_target: [number, number] };
+  adaptive?: { stopped_at: number; target_half_width: number; achieved_half_width: number; reason: string; max_scenarios: number };
 }
+
+export type FailureCause = "no_detection" | "late" | "radio";
 
 export interface Cost {
   hardware_per_node: number;
@@ -43,6 +47,26 @@ export interface MCResults {
   cost: Cost;
   risk_provenance: string;
   nodes: { lat: number; lon: number }[];
+  failures?: { share: Record<FailureCause, number>; of_failures: Record<FailureCause, number>; total: number };
+  failure_map?: Grid & { causes: FailureCause[]; share: Record<FailureCause, (number | null)[][]> };
+  funnel?: { detection_within_target: number; delivery_given_detection: number | null; end_to_end: number };
+  risks?: { key: string }[];
+}
+
+export interface TornadoRow { parameter: string; low: number; high: number; metric_low: number; metric_high: number; effect: number; provenance: string; priority: "HIGH" | "MEDIUM" | "LOW"; experiment: string }
+export interface TornadoResult { metric: string; base: number; scenarios: number; rows: TornadoRow[] }
+export interface RobustnessResult { metric: string; sets: number; scenarios: number; median: number; p10: number; p90: number; samples: { values: Record<string, number>; metric: number }[] }
+export interface FeasibilityResult {
+  verdict: "feasible" | "borderline" | "not_feasible";
+  reason: string | null;
+  inputs: { target_minutes: number; required: number; budget_eur: number; node_type: string };
+  per_node_eur: number; gateway_eur: number; max_nodes_in_budget: number;
+  network: { sensors: number; gateways?: number; cost_total: number; nodes: LatLon[] };
+  outcome: { end_to_end: number; ci95: [number, number]; detection_within_target: number | null; delivery_given_detection: number | null; scenarios: number } | null;
+  failures?: MCResults["failures"];
+  limiting_factor: FailureCause | null;
+  cost_curve: { sensors: number; cost_total: number; p_validation: number; non_dominated: boolean }[];
+  run_id?: string;
 }
 
 export interface MCResponse {
@@ -106,7 +130,7 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 }
 
 export interface JobProgress {
-  phase?: "training" | "validation" | "adding" | "montecarlo";
+  phase?: "training" | "validation" | "adding" | "montecarlo" | "analysis" | "optimizing" | "validating";
   step?: number;
   steps?: number;
   done?: number;
