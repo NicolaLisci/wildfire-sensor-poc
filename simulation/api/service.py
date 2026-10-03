@@ -355,6 +355,24 @@ def check_request(partial, n_scenarios=None) -> None:
     _check(make_config(partial), n_scenarios)
 
 
+def historical_validation(partial, nodes=None, gateway=None, start_year: int = 2005, end_year: int = 2025, detection_radius_m: float = 100.0, progress=None) -> dict:
+    """Retrospective CFVA spatial proxy coverage for the current network."""
+    from simulation.core.historical import evaluate
+    from simulation.sources.sardegna import load_range
+
+    cfg = make_config(partial)
+    area = study_area(cfg.values())
+    xy, _ = nodes_xy(cfg, nodes, gateway)
+    events, source_years = load_range(start_year, end_year, progress=progress)
+    result = evaluate(events, area, xy, detection_radius_m)
+    result["source"] = {
+        "source_id": "RAS-GEOPORTALE-CFVA-PERIMETERS",
+        "years": [int(start_year), int(end_year)],
+        "annual_archives": source_years,
+    }
+    return _jsonable(result)
+
+
 def territory_layers(partial, which: str) -> dict:
     """Grids / polygons for the map: relief, vegetation, past fires."""
     from simulation.core import site as S
