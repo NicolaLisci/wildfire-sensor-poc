@@ -438,7 +438,7 @@ export function App() {
           {tab === "mc" && run && showResults && <ResultsDrawer run={run} stale={stale} onClose={() => setShowResults(false)} />}
           {mapFull && (
             <div className="map-full-actions">
-              {tab === "mc" && <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate the network on the map")} />}
+              {tab === "mc" && <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate layout")} />}
               <div ref={setOverlayEl} className="map-full-slot" />
             </div>
           )}
@@ -449,10 +449,10 @@ export function App() {
             <div className="actions-pair">
               {optimizerOn && (
                 <ProgressButton type="button" onClick={designNetwork} share={designShare} busy={busy === "design"} disabled={!!busy || (params.windMode === "era5" && !climate)}>
-                  {busy === "design" ? `${t("Designing the network…")} ${Math.round((designShare ?? 0) * 100)}%` : t("Design the network")}
+                  {busy === "design" ? `${t("Optimizing positions…")} ${Math.round((designShare ?? 0) * 100)}%` : t("Optimize positions")}
                 </ProgressButton>
               )}
-              <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate the network on the map")} secondary={optimizerOn} />
+              <RunButton busy={busy ?? (params.windMode === "era5" && !climate ? "climate" : null)} nodeCount={nodes.length} share={runShare} label={t("Evaluate layout")} secondary={optimizerOn} />
             </div>
           ) : undefined}>
           {tab === "mc" && (
