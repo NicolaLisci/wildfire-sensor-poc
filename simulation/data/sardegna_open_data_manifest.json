@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "verified": "2026-10-03",
+  "publisher": "Regione Autonoma della Sardegna / Sardegna Geoportale / CFVA",
+  "catalog_url": "https://webgis2.regione.sardegna.it/download/",
+  "notes": [
+    "Official Geoportale downloads are ZIP archives containing GIS shapefiles.",
+    "Keep downloaded binaries out of git; reproduce them with scripts/fetch_sardegna_open_data.py.",
+    "Perimeter and land-type series are available annually from 2005 through 2025.",
+    "Do not treat burned-area polygon dates as ignition/detection timestamps."
+  ],
+  "datasets": {
+    "fire_perimeters": {
+      "source_id": "RAS-GEOPORTALE-CFVA-PERIMETERS",
+      "title": "CFVA - Perimetri dei soprassuoli percorsi dal fuoco",
+      "years": [2005, 2025],
+      "format": "ZIP/Shapefile",
+      "url_template": "https://webgis.regione.sardegna.it/scaricocartografiaETL/cfva/areeIncendiatePerim{year}.zip",
+      "intended_use": ["historical fire geography", "hotspot analysis", "retrospective sensor coverage"]
+    },
+    "burned_land_types": {
+      "source_id": "RAS-GEOPORTALE-CFVA-LANDTYPES",
+      "title": "CFVA - Tipologie dei soprassuoli percorsi dal fuoco",
+      "years": [2005, 2025],
+      "format": "ZIP/Shapefile",
+      "url_template": "https://webgis.regione.sardegna.it/scaricocartografiaETL/cfva/areeIncendiateTipol{year}.zip",
+      "intended_use": ["burned vegetation analysis", "fuel/land-cover stratification"]
+    },
+    "aib_hazard_2023_2025": {
+      "source_id": "RAS-GEOPORTALE-AIB-HAZARD-2023-2025",
+      "title": "Carta del Pericolo AIB 2023-2025",
+      "format": "ZIP/GIS",
+      "filename": "aib_hazard_2023_2025.zip",
+      "url": "https://webgis.regione.sardegna.it/scaricocartografiaETL/protezioneCivile/exp_pericolo_23.zip",
+      "intended_use": ["hazard overlay", "placement prioritisation"]
+    },
+    "aib_risk_2023_2025": {
+      "source_id": "RAS-GEOPORTALE-AIB-RISK-2023-2025",
+      "title": "Carta del Rischio AIB 2023-2025",
+      "format": "ZIP/GIS",
+      "filename": "aib_risk_2023_2025.zip",
+      "url": "https://webgis.regione.sardegna.it/scaricocartografiaETL/protezioneCivile/exp_rischio_23.zip",
+      "intended_use": ["risk overlay", "placement prioritisation", "coverage by risk class"]
+    },
+    "effis_burnt_areas": {
+      "source_id": "EFFIS-BA",
+      "title": "EFFIS burnt areas",
+      "publisher": "JRC / Copernicus EMS",
+      "service_url": "https://maps.effis.emergency.copernicus.eu/effis",
+      "existing_integration": "simulation",
+      "caveat": "EFFIS mainly maps fires around 30 ha or larger; use as independent remote-sensing evidence, not a replacement for the regional CFVA series."
+    }
+  }
+}
