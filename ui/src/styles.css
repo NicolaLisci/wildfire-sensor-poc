@@ -432,7 +432,14 @@ main > aside { padding: 0; overflow: hidden; display: flex; }
   main > aside { overflow: visible; }
   .panel-scroll { overflow: visible; }
   .more-below { display: none; }
-  .panel-actions { position: sticky; bottom: 0; }
+  .panel-actions {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 18px rgba(29,42,34,0.08);
+  }
+  .actions-pair { gap: 6px; }
+  .actions-pair button { min-height: 44px; width: 100%; }
 }
 
 /* drei <Html> badges live in z-index 0..10 (zIndexRange); overlays sit above them */
