@@ -217,7 +217,7 @@ else is `assumed` until measured.
 **Catalog:** https://webgis2.regione.sardegna.it/download/  
 **Coverage:** annual downloads 2005–2025.  
 **Format:** ZIP / Shapefile.  
-**Repo integration:** `data/sardegna_open_data_manifest.json` + `scripts/fetch_sardegna_open_data.py`.  
+**Repo integration:** `simulation/data/sardegna_open_data_manifest.json` + `scripts/fetch_sardegna_open_data.py`.  
 **Use:** historical wildfire geography, hotspot analysis and retrospective sensor-network coverage.
 
 ### RAS-GEOPORTALE-CFVA-LANDTYPES — Tipologie dei soprassuoli percorsi dal fuoco
@@ -244,6 +244,6 @@ python scripts/fetch_sardegna_open_data.py --from-year 2020 --to-year 2025 --onl
 python scripts/fetch_sardegna_open_data.py --only risk
 ```
 
-Raw archives are written to `data/raw/sardegna_geoportale/` and are intentionally git-ignored. The manifest is the versioned source of truth for URLs and provenance.
+Raw archives downloaded by the helper script are written to `data/raw/sardegna_geoportale/` and are intentionally git-ignored. The deployed service caches its on-demand CFVA archives under `/tmp/wildfire-sensor-poc/sardegna_geoportale/` by default. The manifest is the versioned source of truth for URLs and provenance.
 
 **Critical limitation:** these GIS layers describe fire/burn geography and risk/hazard. They must not be interpreted as providing ignition time, first-report time, operational-awareness time or intervention time unless those fields are explicitly present and validated in the source data.
