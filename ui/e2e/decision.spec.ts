@@ -1,4 +1,4 @@
-import { advanced, goTo } from "./helpers";
+import { advanced, EVALUATE_LAYOUT, goTo, OPTIMIZE_POSITIONS } from "./helpers";
 import { expect, test, type Page } from "@playwright/test";
 
 async function open(page: Page) {
@@ -9,7 +9,7 @@ async function open(page: Page) {
 
 test("results lead with the end-to-end outcome, its confidence and the funnel", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   const chip = page.locator(".results-chip");
   await expect(chip).toContainText("allerte end-to-end entro 10 min");
   await expect(chip).toContainText("±");
@@ -24,7 +24,7 @@ test("results lead with the end-to-end outcome, its confidence and the funnel", 
 
 test("failure-cause layer shows its legend", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   await page.getByLabel("Perché gli incendi vengono persi").check();
   await expect(page.locator(".cause-legend")).toContainText("Allerta non consegnata via radio");
@@ -43,7 +43,7 @@ test("design the network: goal and budget give a verdict and a network on the ma
   test.setTimeout(240_000);
   await open(page);
   await page.getByLabel("Budget (€)").fill("4000");
-  await page.getByRole("button", { name: "Progetta la rete" }).click();
+  await page.getByRole("button", { name: OPTIMIZE_POSITIONS }).click();
   await expect(page.locator(".verdict-badge")).toHaveText(/Fattibile|Al limite|Non fattibile/, { timeout: 220_000 });
   await expect(page.locator(".design .verdict")).toContainText("IC 95%");
   await page.getByRole("button", { name: "Tutti i dettagli" }).click();
@@ -70,7 +70,7 @@ test("local ERA5 climate drives the wind for Sibiri", async ({ page }) => {
   await advanced(page);
   await page.getByRole("radio", { name: "Clima locale" }).click();
   await expect(page.locator(".params")).toContainText(/ERA5-Land 2015–20\d\d/);
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   await page.locator(".results-chip").getByRole("button", { name: "Dettagli" }).click();
   await expect(page.locator(".risks")).not.toContainText("climatologia locale");
@@ -84,7 +84,7 @@ test("territory data: toggles in the panel and layers on the map", async ({ page
   await expect(page.locator(".map-legend")).toContainText("aree bruciate dal");
   await page.getByLabel("Vegetazione (WorldCover)").check();
   await expect(page.locator(".veg-legend")).toContainText("Bosco");
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   await page.locator(".results-chip").getByRole("button", { name: "Dettagli" }).click();
   await expect(page.locator(".risks")).not.toContainText("ignora il terreno");
