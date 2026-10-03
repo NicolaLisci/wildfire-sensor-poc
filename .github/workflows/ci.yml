@@ -84,7 +84,7 @@ jobs:
             -d '{"config":{"monte_carlo":{"scenarios":200}}}' | python3 -c "import json,sys; m=json.load(sys.stdin)['results']['metrics']; assert m['n_scenarios']==200; print(m['p_detection'])"
           curl -fsS localhost:8000/api/config/default | python3 -c "import json,sys; assert json.load(sys.stdin)['limits']['optimizer'] is True"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/api/simulate/montecarlo -H 'Content-Type: application/json' -d '{"config":{"monte_carlo":{"scenarios":20001}}}')" = 400
-      - name: Territory rasters can be read inside the image
+      - name: Territory rasters and CFVA manifest are usable inside the image
         run: |
           docker exec sim python -c "import rasterio, netCDF4, cdsapi; print(rasterio.__version__, netCDF4.__version__)"
           docker exec sim python -c "
@@ -93,5 +93,14 @@ jobs:
           v = rasters.sample_points(np.array([37.9]), np.array([-122.6]), rasters.dem_tile)
           assert np.isfinite(v).all() and v[0] > 0, v
           print('DEM ok', v)"
+          docker exec sim python -c "
+          from simulation.sources.sardegna import MANIFEST, CACHE_DIR, perimeter_url
+          assert MANIFEST.exists(), MANIFEST
+          assert perimeter_url(2025).endswith('areeIncendiatePerim2025.zip')
+          CACHE_DIR.mkdir(parents=True, exist_ok=True)
+          probe = CACHE_DIR / '.write-test'
+          probe.write_text('ok')
+          probe.unlink()
+          print('CFVA manifest/cache ok', MANIFEST, CACHE_DIR)"
       - if: failure()
         run: docker logs sim
