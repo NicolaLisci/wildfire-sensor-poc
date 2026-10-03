@@ -64,7 +64,7 @@ export function DesignPanel(p: Props) {
             <button type="button" className="link" onClick={p.onDetails}>{t("All the details")}</button>
           </div>
         ) : (
-          <p className="hint">{t("Design the network for your goal, or place sensors on the map and evaluate them.")}</p>
+          <p className="hint">{t("Optimize sensor positions for your goal, or evaluate the current layout.")}</p>
         )}
       </section>
 
