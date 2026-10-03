@@ -94,9 +94,11 @@ jobs:
           assert np.isfinite(v).all() and v[0] > 0, v
           print('DEM ok', v)"
           docker exec sim python -c "
-          from simulation.sources.sardegna import MANIFEST, CACHE_DIR, perimeter_url
+          from simulation.sources.sardegna import MANIFEST, CACHE_DIR, type_name, wfs_url
           assert MANIFEST.exists(), MANIFEST
-          assert perimeter_url(2025).endswith('areeIncendiatePerim2025.zip')
+          assert type_name(2025) == 'dbu:areeincendiateperim2025'
+          url = wfs_url(2025, (8.5, 39.4, 8.6, 39.5))
+          assert 'service=WFS' in url and 'areeincendiateperim2025' in url and 'bbox=' in url
           CACHE_DIR.mkdir(parents=True, exist_ok=True)
           probe = CACHE_DIR / '.write-test'
           probe.write_text('ok')
