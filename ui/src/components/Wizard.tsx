@@ -41,8 +41,8 @@ const STEPS: Step[] = [
     title: "Three steps: where, goal, result",
     body: [
       "Choose the place and the radius, then say what the network must achieve: alert within how many minutes, in what share of fires, for what budget.",
-      "Press Design the network: the tool proposes the smallest network it finds and checks it on independent simulated fires, with a verdict and its confidence.",
-      "Already have sensors on the map? Evaluate the network on the map instead. Every run is saved with configuration, seed, model version and data sources.",
+      "Press Optimize positions: the tool replaces the current sensor positions with an automatically optimized layout, then checks it on independent simulated fires.",
+      "Already have a layout you want to keep? Use Evaluate layout instead: it measures the current positions without moving them. Every run is saved with configuration, seed, model version and data sources.",
     ],
     art: "results",
   },
