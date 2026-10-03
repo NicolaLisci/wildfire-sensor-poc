@@ -103,6 +103,31 @@ uses, for the chosen area, downloaded on first use and then cached:
 
 Every run lists these datasets and their versions in `results.data_sources`.
 
+
+## Historical validation — Sardegna CFVA
+
+The **Historical validation** view compares the current sensor layout with the
+official Sardegna Geoportale / CFVA burned-area perimeter series (2005–2025).
+
+On first use the backend downloads and caches the annual perimeter ZIP files
+registered in `data/sardegna_open_data_manifest.json`. Raw archives remain
+outside git.
+
+The metric is intentionally named **representative-point proxy coverage**:
+each burned-area polygon is reduced to the centre of its source bounding box
+and counted as spatially covered when that representative point lies within
+the chosen proxy radius of a sensor.
+
+This is useful for retrospective siting comparisons, e.g. comparing two
+network layouts against the same historical geography. It is **not** a claim
+that the sensor would have detected that historical fire. The public perimeter
+dataset does not provide a validated ignition coordinate, smoke trajectory,
+first-report timestamp or detection latency.
+
+Run from the UI via **Explore further → Historical validation**. Select
+2005–2025 (or a subset) and a proxy radius. Results include overall coverage,
+annual coverage, covered/event counts and nearest-node distances.
+
 ## Decision support
 
 Design: `docs/superpowers/specs/2026-09-27-decision-support-design.md`.
