@@ -4,6 +4,7 @@ import { api, runJob, type Climatology, type FeasibilityResult, type MCResponse 
 import { detectionColor, detectionRamp, radioColor, rgba, riskColor, smokeColor } from "./colors";
 import { Compare } from "./components/Compare";
 import { GridOverlay } from "./components/GridOverlay";
+import { HistoricalValidation } from "./components/HistoricalValidation";
 import { LocationSearch } from "./components/LocationSearch";
 import { MapView, type Basemap } from "./components/MapView";
 import { NodePage } from "./components/NodePage";
@@ -26,9 +27,9 @@ import { MapTools, type Sheet } from "./components/MapTools";
 import { PHONE, useMedia } from "./useMedia";
 import type { JobProgress } from "./api";
 
-type Tab = "mc" | "single" | "sensitivity" | "compare" | "node";
+type Tab = "mc" | "single" | "sensitivity" | "compare" | "historical" | "node";
 type Layers = { heatmap: boolean; gaps: boolean; ignitions: boolean; risk: boolean; radio: boolean; failures: boolean; relief: boolean; vegetation: boolean; fires: boolean };
-const MORE: Tab[] = ["single", "sensitivity", "compare", "node"];
+const MORE: Tab[] = ["single", "sensitivity", "compare", "historical", "node"];
 
 interface TerrainGrid { xs: number[]; ys: number[]; values: number[][]; provenance: string }
 interface FireLayer { fires: { date: string; year: number; area_ha: number; commune: string; rings: [number, number][][] }[]; summary: { count: number; total_ha: number; years: number[] } }
@@ -46,8 +47,8 @@ const causeColor = (v: number) => CAUSE_RGB[Math.round(v)] ?? [0, 0, 0, 0];
 export function App() {
   const { t, lang, setLang } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
-  const MORE_HINT: Record<Tab, string> = { mc: "", single: "Watch one fire: smoke, readings, alert", sensitivity: "Which assumptions matter most, what to measure next", compare: "Put two or more networks side by side", node: "The sensor node: 3D model, parts, cost" };
-  const TAB_LABEL: Record<Tab, string> = { mc: t("Design"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), node: t("Sensor node") };
+  const MORE_HINT: Record<Tab, string> = { mc: "", single: "Watch one fire: smoke, readings, alert", sensitivity: "Which assumptions matter most, what to measure next", compare: "Put two or more networks side by side", historical: "Compare this network with official Sardegna CFVA fire history", node: "The sensor node: 3D model, parts, cost" };
+  const TAB_LABEL: Record<Tab, string> = { mc: t("Design"), single: t("Single fire"), sensitivity: t("Sensitivity"), compare: t("Compare"), historical: t("Historical validation"), node: t("Sensor node") };
   const [tab, setTab] = useState<Tab>("mc");
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const center: LatLon = [params.centerLat, params.centerLon];
@@ -499,6 +500,7 @@ export function App() {
           )}
           {tab === "sensitivity" && <Sensitivity params={params} config={config} nodes={nodes} gateway={gateway} onResult={(k, r) => setAnalyses((a) => ({ ...a, [k]: r }))} />}
           {tab === "compare" && <Compare params={params} config={config} nodes={nodes} gateway={gateway} />}
+          {tab === "historical" && <HistoricalValidation config={config} nodes={nodes} gateway={gateway} />}
           {tab !== "mc" && error && <p className="error">{error}</p>}
           </ScrollPanel>
         </aside>
