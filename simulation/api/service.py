@@ -358,17 +358,18 @@ def check_request(partial, n_scenarios=None) -> None:
 def historical_validation(partial, nodes=None, gateway=None, start_year: int = 2005, end_year: int = 2025, detection_radius_m: float = 100.0, progress=None) -> dict:
     """Retrospective CFVA spatial proxy coverage for the current network."""
     from simulation.core.historical import evaluate
-    from simulation.sources.sardegna import load_range
+    from simulation.sources.sardegna import load_range, study_bbox
 
     cfg = make_config(partial)
     area = study_area(cfg.values())
     xy, _ = nodes_xy(cfg, nodes, gateway)
-    events, source_years = load_range(start_year, end_year, progress=progress)
+    bbox = study_bbox(area.center_lat, area.center_lon, area.radius_m)
+    events, source_years = load_range(start_year, end_year, bbox=bbox, progress=progress)
     result = evaluate(events, area, xy, detection_radius_m)
     result["source"] = {
         "source_id": "RAS-GEOPORTALE-CFVA-PERIMETERS",
         "years": [int(start_year), int(end_year)],
-        "annual_archives": source_years,
+        "annual_layers": source_years,
     }
     return _jsonable(result)
 
