@@ -22,9 +22,14 @@ import shapefile
 from rasterio.crs import CRS
 from rasterio.warp import transform
 
-ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "data" / "sardegna_open_data_manifest.json"
-CACHE_DIR = Path(os.environ.get("SARDEGNA_OPEN_DATA_DIR", ROOT / "data" / "raw" / "sardegna_geoportale"))
+SIMULATION_DIR = Path(__file__).resolve().parents[1]
+MANIFEST = SIMULATION_DIR / "data" / "sardegna_open_data_manifest.json"
+CACHE_DIR = Path(
+    os.environ.get(
+        "SARDEGNA_OPEN_DATA_DIR",
+        Path(os.environ.get("TMPDIR", "/tmp")) / "wildfire-sensor-poc" / "sardegna_geoportale",
+    )
+)
 USER_AGENT = "wildfire-sensor-poc/1.0"
 
 
