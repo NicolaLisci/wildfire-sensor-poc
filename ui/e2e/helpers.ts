@@ -1,3 +1,6 @@
+export const EVALUATE_LAYOUT = "Valuta layout";
+export const OPTIMIZE_POSITIONS = "Ottimizza posizioni";
+
 import type { Page } from "@playwright/test";
 
 export async function goTo(page: Page, name: string) {
