@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from simulation import MODEL_VERSION
 from simulation.api import service
 from simulation.api.jobs import HEAVY, MANAGER
-from simulation.api.schemas import AnalysisRequest, FeasibilityRequest, CompareRequest, ConfigRequest, SensitivityRequest, SingleRequest
+from simulation.api.schemas import AnalysisRequest, FeasibilityRequest, CompareRequest, ConfigRequest, HistoricalRequest, SensitivityRequest, SingleRequest
 from simulation.core import analysis
 from simulation.core import monte_carlo
 
@@ -183,6 +183,25 @@ def sensitivity(req: SensitivityRequest):
 @app.post("/api/compare")
 def compare(req: CompareRequest):
     return _call(service.compare, [c.model_dump() for c in req.configs], req.scenarios, heavy=True)
+
+
+@app.post("/api/jobs/historical")
+def job_historical(req: HistoricalRequest):
+    def validate():
+        service.make_config(req.config)
+        if req.start_year < 2005 or req.end_year > 2025 or req.start_year > req.end_year:
+            raise service.GuardError("historical years must be within 2005-2025")
+        if req.detection_radius_m <= 0 or req.detection_radius_m > 5000:
+            raise service.GuardError("detection_radius_m must be between 0 and 5000")
+
+    return _submit(
+        "historical",
+        validate,
+        lambda progress: service.historical_validation(
+            req.config, req.nodes, req.gateway, req.start_year, req.end_year,
+            req.detection_radius_m, progress=progress,
+        ),
+    )
 
 
 @app.post("/api/layers/risk")
