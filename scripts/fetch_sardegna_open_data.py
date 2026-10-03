@@ -2,7 +2,7 @@
 """Download official Sardegna Geoportale wildfire open data.
 
 Downloads are intentionally kept out of git. Source URLs are deterministic and
-documented in data/sardegna_open_data_manifest.json.
+documented in simulation/data/sardegna_open_data_manifest.json.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "data" / "sardegna_open_data_manifest.json"
+MANIFEST = ROOT / "simulation" / "data" / "sardegna_open_data_manifest.json"
 DEFAULT_OUT = ROOT / "data" / "raw" / "sardegna_geoportale"
 
 
