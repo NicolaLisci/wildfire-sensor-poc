@@ -15,7 +15,7 @@ def test_cfva_layer_and_wfs_url():
     assert parsed.netloc == "webgis2.regione.sardegna.it"
     assert q["service"] == ["WFS"]
     assert q["request"] == ["GetFeature"]
-    assert q["typeNames"] == ["dbu:areeincendiateperim2025"]
+    assert q["typeName"] == ["dbu:areeincendiateperim2025"]
     assert q["outputFormat"] == ["application/json"]
     assert q["srsName"] == ["EPSG:4326"]
     assert "bbox" in q
@@ -56,5 +56,5 @@ def test_parse_cfva_geojson_polygon_and_multipolygon():
     assert rows[1]["id"] == "two"
     assert rows[1]["lon"] == 8.63
     assert rows[1]["lat"] == 39.53
-    assert meta["transport"] == "OGC WFS 2.0 / GeoJSON"
+    assert meta["transport"] == "OGC WFS 1.0 / GeoJSON"
     assert meta["layer"] == "dbu:areeincendiateperim2025"
