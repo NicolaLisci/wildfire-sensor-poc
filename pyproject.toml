@@ -13,6 +13,7 @@ dependencies = [
     "rasterio>=1.4",  # Copernicus DEM and ESA WorldCover windows (cloud-optimised GeoTIFF)
     "cdsapi>=0.7.7",  # ERA5 / CAMS on demand when the server has Copernicus credentials
     "netCDF4>=1.7",  # CAMS EAC4 files
+    "pyshp>=2.3",  # Sardegna Geoportale CFVA shapefiles
 ]
 
 [project.optional-dependencies]
