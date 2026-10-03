@@ -1,4 +1,4 @@
-import { advanced, goTo } from "./helpers";
+import { advanced, EVALUATE_LAYOUT, goTo } from "./helpers";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Rule: nothing changes size while the user interacts with it.
@@ -45,7 +45,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 
 test("results summary keeps its size when inputs change", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   const chip = page.locator(".results-chip");
   await expect(chip).toContainText("allerte end-to-end");
   const before = await size(chip);
@@ -57,7 +57,7 @@ test("results summary keeps its size when inputs change", async ({ page }) => {
 
 test("map layer box keeps its size when layers change", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Valuta la rete sulla mappa" }).click();
+  await page.getByRole("button", { name: EVALUATE_LAYOUT }).click();
   await expect(page.locator(".results-chip")).toContainText("allerte end-to-end");
   const box = page.locator(".map-legend");
   const before = await size(box);
