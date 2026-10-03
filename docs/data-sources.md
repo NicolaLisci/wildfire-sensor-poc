@@ -2,7 +2,7 @@
 
 Central registry of external sources used by this repository. Prefer primary institutional sources. Every derived dataset should reference a source ID from this file.
 
-Last verified: 2026-09-27.
+Last verified: 2026-10-03.
 
 ## Regional primary sources
 
@@ -208,3 +208,42 @@ else is `assumed` until measured.
 **Publisher:** OpenStreetMap contributors, via Overpass API. Licence ODbL 1.0.  
 **File:** `simulation/data/sibiri/osm_features.geojson` (fetch date and OSM base timestamp inside the file).  
 **Use:** roads/tracks, buildings and agricultural land use for the ignition-risk layer. Refresh with `make fetch-osm`.
+
+
+## Sardegna Geoportale wildfire open data
+
+### RAS-GEOPORTALE-CFVA-PERIMETERS — Perimetri dei soprassuoli percorsi dal fuoco
+**Publisher:** Regione Autonoma della Sardegna / Sardegna Geoportale / CFVA  
+**Catalog:** https://webgis2.regione.sardegna.it/download/  
+**Coverage:** annual downloads 2005–2025.  
+**Format:** ZIP / Shapefile.  
+**Repo integration:** `data/sardegna_open_data_manifest.json` + `scripts/fetch_sardegna_open_data.py`.  
+**Use:** historical wildfire geography, hotspot analysis and retrospective sensor-network coverage.
+
+### RAS-GEOPORTALE-CFVA-LANDTYPES — Tipologie dei soprassuoli percorsi dal fuoco
+**Publisher:** Regione Autonoma della Sardegna / Sardegna Geoportale / CFVA  
+**Coverage:** annual downloads 2005–2025.  
+**Format:** ZIP / Shapefile.  
+**Use:** stratify historical burned areas by vegetation / soprassuolo. The regional metadata associates these records with fire events through the event identifier.
+
+### RAS-GEOPORTALE-AIB-HAZARD-2023-2025 — Carta del Pericolo AIB
+**Publisher:** Regione Autonoma della Sardegna / Protezione Civile  
+**Coverage:** AIB 2023–2025.  
+**Use:** hazard overlay and candidate-node placement prioritisation.
+
+### RAS-GEOPORTALE-AIB-RISK-2023-2025 — Carta del Rischio AIB
+**Publisher:** Regione Autonoma della Sardegna / Protezione Civile  
+**Coverage:** AIB 2023–2025.  
+**Use:** risk overlay, coverage-by-risk-class metrics and placement prioritisation.
+
+### Reproducible download
+
+```bash
+python scripts/fetch_sardegna_open_data.py
+python scripts/fetch_sardegna_open_data.py --from-year 2020 --to-year 2025 --only perimeters
+python scripts/fetch_sardegna_open_data.py --only risk
+```
+
+Raw archives are written to `data/raw/sardegna_geoportale/` and are intentionally git-ignored. The manifest is the versioned source of truth for URLs and provenance.
+
+**Critical limitation:** these GIS layers describe fire/burn geography and risk/hazard. They must not be interpreted as providing ignition time, first-report time, operational-awareness time or intervention time unless those fields are explicitly present and validated in the source data.
