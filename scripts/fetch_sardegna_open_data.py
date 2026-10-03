@@ -12,6 +12,8 @@ import json
 import urllib.request
 from pathlib import Path
 
+from simulation.sources.sardegna import fetch_year as fetch_cfva_year
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "simulation" / "data" / "sardegna_open_data_manifest.json"
 DEFAULT_OUT = ROOT / "data" / "raw" / "sardegna_geoportale"
@@ -49,9 +51,12 @@ def main() -> None:
     years = range(max(args.from_year, 2005), min(args.to_year, 2025) + 1)
 
     if args.only in ("all", "perimeters"):
-        template = manifest["datasets"]["fire_perimeters"]["url_template"]
         for year in years:
-            download(template.format(year=year), args.output / "perimeters" / f"{year}.zip", args.force)
+            data, _ = fetch_cfva_year(year, force=args.force)
+            target = args.output / "perimeters" / f"{year}.geojson"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(data), encoding="utf-8")
+            print(f"downloaded {target.name}")
 
     if args.only in ("all", "types"):
         template = manifest["datasets"]["burned_land_types"]["url_template"]
