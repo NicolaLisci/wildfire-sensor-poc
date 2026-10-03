@@ -49,3 +49,9 @@ class FeasibilityRequest(ConfigRequest):
     required: float = 0.9
     budget_eur: float = 3000.0
     node_type: str | None = None
+
+
+class HistoricalRequest(ConfigRequest):
+    start_year: int = 2005
+    end_year: int = 2025
+    detection_radius_m: float = 100.0
