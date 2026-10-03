@@ -13,3 +13,6 @@ simulation/data/osm_cache/
 ui/test-results/
 ui/playwright-report/
 simulation/data/cache/
+
+# Reproducible external GIS downloads
+data/raw/
