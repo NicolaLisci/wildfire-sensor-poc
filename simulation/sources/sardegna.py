@@ -63,9 +63,9 @@ def study_bbox(center_lat: float, center_lon: float, radius_m: float, margin_m: 
 def wfs_url(year: int, bbox: tuple[float, float, float, float] | None = None) -> str:
     params = {
         "service": "WFS",
-        "version": "2.0.0",
+        "version": "1.0.0",
         "request": "GetFeature",
-        "typeNames": type_name(year),
+        "typeName": type_name(year),
         "outputFormat": "application/json",
         "srsName": "EPSG:4326",
     }
@@ -161,7 +161,7 @@ def parse_geojson(data: dict, year: int) -> tuple[list[dict], dict]:
         "events": len(rows),
         "representative_point": "geometry bounding-box centre (not ignition point)",
         "crs": "EPSG:4326",
-        "transport": "OGC WFS 2.0 / GeoJSON",
+        "transport": "OGC WFS 1.0 / GeoJSON",
     }
     return rows, meta
 
