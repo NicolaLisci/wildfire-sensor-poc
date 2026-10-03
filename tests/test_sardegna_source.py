@@ -1,3 +1,4 @@
+import pytest
 import json
 import urllib.parse
 
@@ -51,10 +52,10 @@ def test_parse_cfva_geojson_polygon_and_multipolygon():
     rows, meta = parse_geojson(data, 2025)
     assert len(rows) == 2
     assert rows[0]["id"] == "123"
-    assert rows[0]["lon"] == 8.52
-    assert rows[0]["lat"] == 39.42
+    assert rows[0]["lon"] == pytest.approx(8.52)
+    assert rows[0]["lat"] == pytest.approx(39.42)
     assert rows[1]["id"] == "two"
-    assert rows[1]["lon"] == 8.63
-    assert rows[1]["lat"] == 39.53
+    assert rows[1]["lon"] == pytest.approx(8.63)
+    assert rows[1]["lat"] == pytest.approx(39.53)
     assert meta["transport"] == "OGC WFS 1.0 / GeoJSON"
     assert meta["layer"] == "dbu:areeincendiateperim2025"
