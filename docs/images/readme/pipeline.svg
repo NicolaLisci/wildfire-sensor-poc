@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">One simulated fire, end to end</title>
+<desc id="d">Each Monte Carlo scenario goes through six steps: ignition, fire and smoke plume, sensor response, LoRa delivery, alert, and the verdict over thousands of fires.</desc>
+<rect width="1200" height="300" rx="28" fill="#f4f1ea"/>
+<text x="64" y="62" font-size="24" font-weight="800" fill="#141c18">One simulated fire, end to end</text>
+<text x="1136" y="62" font-size="18" fill="#6b6a61" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">× thousands of fires</text>
+<line x1="112" y1="140" x2="1087" y2="140" stroke="#1d5e4c" stroke-width="3" stroke-dasharray="10 8"/>
+<circle cx="112" cy="140" r="40" fill="#fff" fill-opacity="1"/>
+<circle cx="112" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="112" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">1</text>
+<text x="112" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">Ignition</text><text x="112" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">anywhere, or</text><text x="112" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">near roads</text>
+<circle cx="307" cy="140" r="40" fill="#e8692c" fill-opacity="0.18"/>
+<circle cx="307" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="307" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">2</text>
+<text x="307" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">Fire + smoke</text><text x="307" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">spread and a</text><text x="307" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">ground plume</text>
+<circle cx="502" cy="140" r="40" fill="#fff" fill-opacity="1"/>
+<circle cx="502" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="502" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">3</text>
+<text x="502" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">Sensor</text><text x="502" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">PMS5003 + BME688</text><text x="502" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">lag and noise</text>
+<circle cx="697" cy="140" r="40" fill="#fff" fill-opacity="1"/>
+<circle cx="697" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="697" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">4</text>
+<text x="697" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">LoRa</text><text x="697" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">terrain loss to</text><text x="697" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">the gateway</text>
+<circle cx="892" cy="140" r="40" fill="#fff" fill-opacity="1"/>
+<circle cx="892" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="892" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">5</text>
+<text x="892" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">Alert</text><text x="892" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">first node over</text><text x="892" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">the threshold</text>
+<circle cx="1087" cy="140" r="40" fill="#fff" fill-opacity="1"/>
+<circle cx="1087" cy="140" r="24" fill="#fff" stroke="#1b1f1d" stroke-width="3"/><text x="1087" y="147.9" font-size="22" font-weight="800" fill="#1b1f1d" text-anchor="middle">6</text>
+<text x="1087" y="214" font-size="22" font-weight="700" fill="#141c18" text-anchor="middle">Verdict</text><text x="1087" y="242" font-size="18" fill="#6b6a61" text-anchor="middle">share in time,</text><text x="1087" y="266" font-size="18" fill="#6b6a61" text-anchor="middle">CI and cost</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">The simulator</title>
+<desc id="d">Three real views: the result panel with confidence interval and why fires were missed, the phone layout, and the sensor node exploded in 3D.</desc>
+<rect width="1200" height="500" rx="28" fill="#f4f1ea"/>
+<rect x="45.0" y="84.0" width="640.0" height="315.2" rx="16" fill="#000" fill-opacity=".22"/>
+<clipPath id="c255803"><rect x="40.0" y="72.0" width="640.0" height="315.2" rx="16"/></clipPath>
+<image href="shots/details.jpg" x="32.7" y="-149.2" width="872.7" height="545.5" clip-path="url(#c255803)"/>
+<rect x="721.0" y="52.0" width="166.0" height="359.2" rx="22" fill="#000" fill-opacity=".22"/>
+<clipPath id="c467101"><rect x="716.0" y="40.0" width="166.0" height="359.2" rx="22"/></clipPath>
+<image href="shots/phone.jpg" x="716.0" y="40.0" width="166.0" height="359.2" clip-path="url(#c467101)"/>
+<rect x="919.0" y="82.0" width="250.0" height="265.1" rx="16" fill="#000" fill-opacity=".22"/>
+<clipPath id="c234201"><rect x="914.0" y="70.0" width="250.0" height="265.1" rx="16"/></clipPath>
+<image href="shots/node3d.jpg" x="914.0" y="70.0" width="250.0" height="265.1" clip-path="url(#c234201)"/>
+<text x="360" y="440" font-size="20" font-weight="700" fill="#141c18" text-anchor="middle">A verdict, not a guess</text><text x="360" y="466" font-size="18" fill="#6b6a61" text-anchor="middle">confidence interval · why fires were missed</text>
+<text x="799" y="440" font-size="20" font-weight="700" fill="#141c18" text-anchor="middle">On a phone</text><text x="799" y="466" font-size="18" fill="#6b6a61" text-anchor="middle">same three steps</text>
+<text x="1039" y="440" font-size="20" font-weight="700" fill="#141c18" text-anchor="middle">The node in 3D</text><text x="1039" y="466" font-size="18" fill="#6b6a61" text-anchor="middle">parts, cost, exploded</text>
+</svg>
