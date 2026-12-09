@@ -95,6 +95,63 @@ Design: [`docs/superpowers/specs/2026-09-27-field-day-lora-p2p-poc-design.md`](d
 Later on, the fixed nodes can be joined by mobile, relay and drone nodes:
 [`docs/multimodal-network-vision.md`](docs/multimodal-network-vision.md).
 
+## Built on open data and published research
+
+Every external number in this repository points back to a source. The full registry, with
+licences, fetch dates and caveats, is [`docs/data-sources.md`](docs/data-sources.md).
+
+### Data the simulator pulls in
+
+| Source | What it gives the simulator |
+|---|---|
+| [ERA5-Land](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries) · Copernicus C3S / ECMWF | real summer hours of wind, temperature and humidity; Sibiri has 102,792 hours from 2015 to 2026 |
+| [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) · ESA | terrain for LoRa diffraction, slope for fire spread, relief layer |
+| [ESA WorldCover 10 m](https://esa-worldcover.org/) · ESA | what can burn and how fast, vegetation layer |
+| [CAMS EAC4](https://ads.atmosphere.copernicus.eu/datasets/cams-global-reanalysis-eac4) · Copernicus Atmosphere | background PM2.5, and so the false alarms that clean air alone would cause |
+| [EFFIS burnt areas](https://forest-fire.emergency.copernicus.eu/) · JRC / Copernicus EMS | past fires of about 30 ha or more, as a map layer and in the ignition risk |
+| [Sardegna Geoportale](https://webgis2.regione.sardegna.it/download/) · CFVA | official burned-area perimeters for the historical validation |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) · Overpass, Nominatim | roads and buildings as ignition risk, place search |
+
+The fire statistics in [`data/`](data/) come from the Sardinian regional fire plans
+([Piano AIB 2026-2028](https://www.sardegnaambiente.it/index.php?c=4577&httphst=www.sardegnaambiente.it&s=450124&t=1&v=2&xsl=612),
+[PRAI 2023-2025](https://www.sardegnaambiente.it/index.php?c=12428&s=450918&t=1&v=2&xsl=2282))
+and from [ISPRA's EFFIS reports](https://www.isprambiente.gov.it/it/attivita/Crisi-Emergenze-ambientali-e-Danno/centro-operativo-per-la-sorveglianza-ambientale/ecosistemi-ed-incendi-boschivi-in-italia/incendi-boschivi-2024/analisi-dati-effis-2024).
+
+### Studies behind the design
+
+**Sensor network planning**
+- *Simulated fire observables as indicators for optimizing wireless sensor networks in wildfire risk monitoring*, Ecological Indicators 175 (2025). [Paper](https://www.sciencedirect.com/science/article/pii/S1470160X2500439X) · [open copy](https://repositorio.comillas.edu/xmlui/handle/11531/102063). The method the simulator follows: stochastic fires, simulated observables, then optimisation.
+- *An integrated, simulation-based framework linking satellite fire patterns and wireless sensor network planning in Tunisia*, Scientific Reports (2026). [Paper](https://www.nature.com/articles/s41598-026-46885-0). A Mediterranean case close to Sardinia.
+- [LoRa-Based Wildfire Early Warning and Alert Network](https://eecs.engineering.oregonstate.edu/capstone/submission/pages/viewSingleProject.php?id=mq7zrMDsxx7WPCjt), Oregon State University. A comparable LoRa smoke-node system.
+
+**Physics and parts**
+- Urbanski (2014), *Wildland fire emissions, carbon, and climate: Emission factors*, Forest Ecology and Management 317: how much PM2.5 a fire emits.
+- Briggs (1973) rural dispersion coefficients, from Hanna, Briggs & Hosker (1982), *Handbook on Atmospheric Diffusion*: the shape of the smoke plume.
+- Plantower PMS5003, Bosch BME688 and Semtech SX1262 datasheets, and ETSI EN 300 220 for the EU868 power limit.
+
+**Where the network goes next: mobile, relay and drone nodes**
+- *An edge-intelligent three-tier framework for real-time forest fire detection, integrating WSNs, WMSNs, and UAVs*, Internet of Things 36 (2026). [DOI](https://doi.org/10.1016/j.iot.2025.101861)
+- *Towards early forest fire detection and prevention using AI-powered drones and the IoT* (2024). [Paper](https://www.sciencedirect.com/science/article/pii/S2542660524001896)
+- *Design and analysis of a LoRa-based system with scheduled transmissions from IoT nodes to UAV in rural areas*, Ad Hoc Networks 175 (2025). [DOI](https://doi.org/10.1016/j.adhoc.2025.103868)
+- *A hybrid Zigbee-LoRa sensor network with integrated machine learning for ignition-stage wildfire risk monitoring*, Frontiers in Communications and Networks (2026). [DOI](https://doi.org/10.3389/frcmn.2026.1783392)
+- *Intelligent UAV-UGV-SN Systems for Monitoring and Avoiding Wildfires*, Sustainability (2026). [DOI](https://doi.org/10.3390/su18083908)
+- *Addressing Decentralized LoRaWAN-Based Wildfire Monitoring in Forested Environments*, IEEE NCA 2025. [DOI](https://doi.org/10.1109/NCA67271.2025.00034)
+- [Project Prometheus](https://escholarship.org/uc/item/589590hd), University of California.
+
+**Models we can plug in later.** The simulator's models sit behind swappable interfaces,
+with adapters stubbed for [FlamMap / FARSITE](https://research.fs.usda.gov/firelab/products/dataandtools/flammap),
+[WRF-SFIRE](https://github.com/openwfm/WRF-SFIRE), [QUIC-Fire](https://github.com/silvxlabs/quicfire-tools),
+[HYSPLIT](https://www.arl.noaa.gov/hysplit/) and [ns-3 LoRaWAN](https://github.com/signetlabdei/lorawan)
+([ADR 0001](docs/adr/0001-parametric-v1.md)).
+
+### Research notes in this repo
+
+- [Sardinia wildfire baseline](docs/sardinia-wildfire-baseline.md): recent seasons and why fire count is a weak proxy for damage.
+- [Historical analysis 1998-2023](docs/sardinia-wildfire-historical-analysis.md): size classes, seasonality, hour of ignition.
+- [Multimodal network vision](docs/multimodal-network-vision.md) and its [references](docs/multimodal-network-references.md): fixed, mobile, relay and drone nodes.
+- [Validation strategy and adversarial risk](docs/validation-and-adversarial-risk.md): checking the need and the network's resilience before spending on hardware.
+- [Performance](docs/performance.md): what a run costs and how it was made faster.
+
 ## Run it
 
 ```bash
